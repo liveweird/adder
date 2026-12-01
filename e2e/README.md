@@ -46,6 +46,21 @@ npm run test:setup            # the refusal without a named stack, the readiness
 
 Reports/artifacts land in `playwright-report/` and `test-results/` (git-ignored).
 
+### Okta sign-in journey
+
+Run the SSO journeys against the disposable stack with the local OpenID Connect test double.
+The separate project uses its own database and ports. The provider accepts identities entered by
+the test and is for loopback browser testing only.
+
+```bash
+docker compose -p adder-sso-e2e -f docker-compose.yaml -f e2e/compose.sso.yaml up --build -d --wait
+cd e2e
+E2E_SSO=1 E2E_BASE_URL=http://localhost:18087 E2E_MAILPIT_URL=http://localhost:18030 npm test -- sso.spec.ts
+```
+
+Afterward, run `docker compose -p adder-sso-e2e -f docker-compose.yaml -f e2e/compose.sso.yaml down`
+from the repository root. The default suite excludes this provider-dependent spec.
+
 ## Parallel execution
 
 The suite runs on **4 workers by default** (`E2E_WORKERS` overrides; the `e2e.yml` `workflow_dispatch` form has a `workers` input for A/B runs; `E2E_WORKERS=1` restores fully-serial behavior). The serial unit is the **spec file** (`fullyParallel: false` — a file's tests may be order-dependent); different files run concurrently. That is only sound because **every spec file owns its server-side state exclusively** — the standing rulebook that any new or edited spec must satisfy:
@@ -55,6 +70,9 @@ The suite runs on **4 workers by default** (`E2E_WORKERS` overrides; the `e2e.ym
 - **Rate buckets.** Development stacks lift the per-IP login bucket (`security.rateLimit.loginPerMinute`, 1000/min in development vs 10/min in production), so the ~100 sign-ins of a run are not throttled; the two telemetry reads share one per-user bucket of 30 a minute (`telemetry.spec.ts` polls within it); `POST /rooms` and `PUT /rooms/{id}` share a per-user `room-name` bucket (30 a minute) and the member add has its own per-user `room-members` bucket (60 a minute): each spec creates a handful of rooms and adds a few people, and `rooms.spec.ts` and `room-workflow.spec.ts` mint everything as throwaway users, so no bucket is shared or approached; the thread and message POSTs share a per-user `chat-post` bucket (120 a minute), which `threads.spec.ts` stays far below; the other thread and message writes (details, status and owner PUTs, a message edit and delete) share a per-user `chat-write` bucket (240 a minute), also far above any spec; the searches (a room's and the one across rooms) share a per-user `search` bucket (60 a minute) that `find.spec.ts` spends only on its own throwaway users, a handful a scenario; the watch PUT rides its own per-user `thread-watch` bucket (30 a minute) that `watching.spec.ts` spends only on its own throwaway users, a couple of toggles a scenario; the live-socket ticket mint rides a per-user `live-ticket` bucket (60 a minute) and the upgrade a per-IP `live-connect` one (600 a minute). **Every full page load of the SPA mints exactly one ticket** (the shell opens the tab's one socket once; a client-side navigation mints none; `vite dev` mints two per load because React StrictMode runs the mount effect twice, a production build, which the compose stack serves, one), so a test that signs in (`login` loads `/`) and then `goto`s its page spends two. Seventeen specs signing in as the one seed administrator spent its bucket in a full run (163 mints, 116 in the busiest minute; the sweep's own administrator 152, 114: `rate_limit.exceeded bucket=live-ticket` in the server log, no test failed because the socket is not asserted there). Therefore: (1) every spec but `auth`, `changelog`, `shell` and `users` (about 22 mints between them, the seed administrator's only readers) signs in as its own throwaway administrator from `helpers.specAdmins(prefix, count)` (minted through the seed administrator's API, which mints no ticket, in `beforeAll`; deleted in `afterAll`, every one attempted, 204 and 404 pass); (2) `login(page, email, password, landOn)` opens `landOn` as its one load, so a test that goes straight to a page signs in onto it instead of loading `/` first; (3) `accessibility.spec.ts`, which loads ~90 pages in about 80 seconds, takes four administrators (`loginNext` rotates the three that are not the room owner) and signs in onto the page it scans. A full run at four workers now peaks at 23 mints a minute for any one user (the goal is about 30), and the server log carries no `live-ticket` refusal. A new spec that opens more than a handful of pages as an administrator calls `specAdmins` and signs in through it. The notification list (`notification-read`, 240 a minute) and the preferences PUT (`notification-prefs`, 30 a minute) have their own per-user buckets; the live-driven specs re-read the list a handful of times and the preferences specs save once or twice, far below both.
 
 ## What's covered
+
+- [`sso.spec.ts`](scenarios/sso.md) — a real browser can sign in to a linked existing account through OIDC,
+  resume a deep link, and use its password after removal. Cancellation restores the password form.
 
 One line a spec: what it proves. The design (actors, owned state, numbered steps) is the spec's scenario file under [`scenarios/`](scenarios/README.md).
 

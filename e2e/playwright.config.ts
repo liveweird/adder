@@ -13,6 +13,8 @@ const desktopChrome = { ...devices["Desktop Chrome"] };
 
 export default defineConfig({
   testDir: "./tests",
+  // The provider-dependent journey is selected only against the disposable OIDC overlay.
+  testIgnore: process.env.E2E_SSO === "1" ? [] : ["**/sso.spec.ts"],
   // The serial unit is the FILE (fullyParallel stays false so a file's tests may be
   // order-dependent). Files run in parallel; every spec file must own its server-side
   // state exclusively — see "Parallel execution" in the README before adding a spec.

@@ -138,6 +138,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/login/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the available sign-in options
+         * @description Returns the configured provider label, or a null option when SSO is disabled.
+         */
+        get: operations["getLoginOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/login/sso/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Begin an OpenID Connect sign-in
+         * @description Navigate the browser to this endpoint to start an authorization code flow with PKCE S256.
+         *     The response sets an HttpOnly, SameSite=Lax attempt cookie (Secure and host-prefixed in production).
+         *     If the provider is unavailable or the request is rate-limited, the browser returns to the sign-in page with an error.
+         *     Disabled unless SSO_ENABLED is true. Shares a per-IP budget with callback and exchange across all replicas.
+         */
+        get: operations["startSsoLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/login/sso/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Receive the provider's sign-in redirect
+         * @description Verifies the browser attempt and exchanges the authorization code server-side. An active
+         *     account must have been assigned this provider identity by an administrator. The verified email
+         *     must match the account, and the account must have neither administrator privileges nor email MFA.
+         *     Redirects to /login/sso with a short-lived, browser-bound handoff code in the URL fragment,
+         *     or to /login with a generic error in the fragment, including on rate-limit rejection. Disabled unless SSO_ENABLED is true.
+         *     Shares a per-IP budget with start and exchange across all replicas.
+         */
+        get: operations["completeSsoLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/login/sso/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange the browser handoff for an Adder token pair
+         * @description The code expires after 60 seconds and can be redeemed once, by the browser that started
+         *     the attempt, on any replica. The linked Adder account must remain eligible and unchanged
+         *     since the callback. Disabled unless SSO_ENABLED is true. Shares a per-IP budget with
+         *     start and callback across all replicas.
+         */
+        post: operations["exchangeSsoCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/refresh": {
         parameters: {
             query?: never;
@@ -404,6 +495,40 @@ export interface paths {
          *     active administrator is a `409`.
          */
         delete: operations["deleteUser"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a user's assigned sign-in identity
+         * @description ADMIN only. A null identity means the user has no assigned provider identity.
+         */
+        get: operations["getUserSsoIdentity"];
+        /**
+         * Assign a provider identity to an existing user
+         * @description ADMIN only. The issuer comes from deployment configuration. Supply the subject from
+         *     that issuer. A changed assignment invalidates the target's sessions and pending SSO sign-ins.
+         *     Refused if SSO is disabled, if the user is an administrator or has email MFA enabled,
+         *     or if another user (including a deleted user) already holds the identity.
+         */
+        put: operations["setUserSsoIdentity"];
+        post?: never;
+        /**
+         * Remove a user's assigned sign-in identity
+         * @description ADMIN only. Available while SSO is disabled. Removing an assignment invalidates the user's
+         *     sessions and pending SSO sign-ins. A missing assignment returns 404.
+         */
+        delete: operations["deleteUserSsoIdentity"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2821,6 +2946,25 @@ export interface components {
             /** @description A password longer than 71 UTF-8 bytes (the bcrypt ceiling) never matches an account: the same `401` as a wrong one. */
             password: string;
         };
+        LoginOptionsResponse: {
+            sso: {
+                label: string;
+            } | null;
+        };
+        SsoExchangeRequest: {
+            /** @description The one-time handoff code from the browser callback fragment. */
+            code: string;
+        };
+        UserSsoIdentityRequest: {
+            /** @description The opaque, case-sensitive OpenID Connect subject claim. Spaces are disallowed. */
+            subject: string;
+        };
+        UserSsoIdentityResponse: {
+            identity: {
+                issuer: string;
+                subject: string;
+            } | null;
+        };
         LoginResponse: {
             /** @description Short-lived access token; send as the `Authorization: Bearer` value. */
             token: string;
@@ -3683,6 +3827,9 @@ export interface components {
              *     - `urn:adder:problem:live-unavailable` (503, `Retry-After`): the live channel is stopping, full or without its listener.
              *     - `urn:adder:problem:template-gone` (400): the workflow template a room is created from is unknown or deleted.
              *     - `urn:adder:problem:quote-unavailable` (400): the message a post quotes is unknown, unreadable, or deleted.
+             *     - `urn:adder:problem:sso-disabled` (409): the deployment has not enabled OIDC identity assignment.
+             *     - `urn:adder:problem:sso-ineligible` (409): the target is an administrator or has email MFA enabled.
+             *     - `urn:adder:problem:sso-identity-conflict` (409): the provider identity is already assigned.
              * @default about:blank
              */
             type: string;
@@ -5095,6 +5242,107 @@ export interface operations {
             500: components["responses"]["InternalServerError"];
         };
     };
+    getLoginOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The available sign-in options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginOptionsResponse"];
+                };
+            };
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    startSsoLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Navigate to the provider, or to the sign-in page after a failure */
+            302: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    completeSsoLogin: {
+        parameters: {
+            query?: {
+                /** @description The authorization code from the provider */
+                code?: string;
+                /** @description The attempt state echoed by the provider */
+                state?: string;
+                /** @description The error code returned by the provider */
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Navigate to the browser handoff or the sign-in page */
+            302: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    exchangeSsoCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoExchangeRequest"];
+            };
+        };
+        responses: {
+            /** @description An Adder session for the linked account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
     refresh: {
         parameters: {
             query?: never;
@@ -5461,6 +5709,90 @@ export interface operations {
             };
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    getUserSsoIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current assignment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSsoIdentityResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    setUserSsoIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserSsoIdentityRequest"];
+            };
+        };
+        responses: {
+            /** @description Identity assigned */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    deleteUserSsoIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ResourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Identity removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalServerError"];
         };
     };

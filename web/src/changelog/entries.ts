@@ -17,6 +17,20 @@ interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: "1.46.0",
+    date: "2026-12-01",
+    en: `**Adder 1.46.0 — optional Okta sign-in**
+
+- When your organization enables Okta, you can sign in to your existing Adder account and return to the room or thread you opened.
+- Administrators can assign and remove single sign-on identities from the user edit page. Your room access, roles, and history stay with your Adder account.
+- Password sign-in remains available. Administrator accounts and accounts with email MFA keep their existing sign-in flow.`,
+    pl: `**Adder 1.46.0 — opcjonalne logowanie przez Okta**
+
+- Gdy organizacja włączy Okta, możesz zalogować się na swoje dotychczasowe konto Adder i wrócić do otwartego pokoju lub wątku.
+- Administratorzy i administratorki mogą przypisywać i usuwać tożsamości logowania jednokrotnego w widoku edycji użytkownika. Dostęp do pokoi, role i historia pozostają na Twoim koncie Adder.
+- Nadal możesz logować się hasłem. Konta administracyjne i konta z weryfikacją e-mail zachowują dotychczasowy sposób logowania.`,
+  },
+  {
     version: "1.45.0",
     date: "2026-11-27",
     en: `**Adder 1.45.0 — clearer account and administration views**

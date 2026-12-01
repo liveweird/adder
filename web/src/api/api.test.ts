@@ -13,7 +13,17 @@ import {
   timeoutSignal,
   voidRequest,
 } from "./http";
-import { login, logout, isMfaChallenge, verifyMfa } from "./auth";
+import {
+  exchangeSsoCode,
+  login,
+  loginOptions,
+  logout,
+  isMfaChallenge,
+  SessionChangedError,
+  ssoReturnLocation,
+  startSsoLogin,
+  verifyMfa,
+} from "./auth";
 import {
   TOKEN_KEY,
   clearSession,
@@ -378,6 +388,46 @@ describe("auth flows", () => {
     if (!isMfaChallenge(data)) expect(data.token).toBe("access-1");
     expect(getToken()).toBe("access-1");
     expect(isAdmin()).toBe(true);
+  });
+
+  test("reads public login options and exchanges an SSO code without publishing it", async () => {
+    fetchMock()
+      .mockResolvedValueOnce(jsonResponse(200, { sso: { label: "Okta" } }))
+      .mockResolvedValueOnce(jsonResponse(200, SESSION));
+
+    await expect(loginOptions()).resolves.toEqual({ sso: { label: "Okta" } });
+    await expect(exchangeSsoCode("handoff-1")).resolves.toEqual(SESSION);
+    expect(getToken()).toBeNull();
+    const [url, init] = fetchMock().mock.calls.at(-1)!;
+    expect(url).toBe("/api/v1/login/sso/exchange");
+    expect(JSON.parse(String(init.body))).toEqual({ code: "handoff-1" });
+  });
+
+  test("SSO exchange rejects server errors and a response that lost its session boundary", async () => {
+    fetchMock().mockResolvedValueOnce(jsonResponse(401, { title: "Unauthorized", status: 401 }));
+    await expect(exchangeSsoCode("expired")).rejects.toBeInstanceOf(ApiError);
+
+    const response = deferred<Response>();
+    fetchMock().mockReturnValueOnce(response.promise);
+    const pending = exchangeSsoCode("stale");
+    clearSession();
+    response.resolve(jsonResponse(200, SESSION));
+    await expect(pending).rejects.toBeInstanceOf(SessionChangedError);
+  });
+
+  test("SSO return paths stay same-origin after URL normalization", () => {
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => undefined);
+    startSsoLogin({ pathname: "/rooms", search: "?q=mine", hash: "#latest" });
+    expect(assign).toHaveBeenCalledWith("/api/v1/login/sso/start");
+    expect(ssoReturnLocation(false)).toBe("/rooms?q=mine#latest");
+    expect(ssoReturnLocation(true)).toBe("/rooms?q=mine#latest");
+    expect(ssoReturnLocation(false)).toBeNull();
+
+    startSsoLogin({ pathname: "/.//example.test/escape" });
+    expect(ssoReturnLocation(true)).toBeNull();
+    startSsoLogin({ pathname: "//example.test/escape" });
+    expect(ssoReturnLocation(true)).toBeNull();
+    assign.mockRestore();
   });
 
   test("a late login response cannot replace a newer session", async () => {

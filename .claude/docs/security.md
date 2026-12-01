@@ -792,6 +792,39 @@ Tests: `FieldCipherTest` (roundtrip, fresh nonces, legacy passthrough, tamper, w
 **Trusted PostgreSQL extensions.** `unaccent` (V4) is a contrib extension trusted since PG13: `CREATE EXTENSION IF NOT EXISTS` needs only `CREATE` on the
 database, no superuser. Any further contrib extension a migration needs is checked for the same trust before it is relied on.
 
+### Optional OpenID Connect sign-in
+
+The deployment enables SSO explicitly. The configured issuer, confidential client credentials and
+exact callback URL are required when enabled. Production requires HTTPS. The browser discovers the
+provider label at `GET /api/v1/login/options`. The start, callback and exchange share the
+PostgreSQL-backed `sso` budget per client address (120 requests per minute in production, 300 in
+development, overridable with `SSO_RATE_LIMIT_PER_MINUTE`). Options remains available without the
+budget or an enabled provider. Rate-limited browser steps redirect to the sign-in page without the
+callback query. A rate-limited exchange returns a `429` problem.
+
+- **Protocol.** Authorization code with PKCE S256, state and nonce. A signed HttpOnly SameSite=Lax
+  attempt cookie carries the browser binding. The production cookie has a `__Host-` prefix,
+  `Secure`, and `Path=/`. The callback verifies the provider's signature, issuer, audience,
+  time claims and nonce before using the verified email and subject. The configured Adder client is
+  the only trusted audience. The browser receives a
+  60-second handoff in a fragment, clears it and exchanges it for the ordinary Adder token pair.
+  The handoff can be consumed once on any replica and requires the original browser cookie.
+- **Account eligibility.** An administrator assigns a provider subject to an active ordinary account.
+  Login requires the assigned issuer and subject, a verified provider email equal to the current
+  canonical Adder email, and email MFA disabled. Roles and room permissions come from Adder.
+  Deleted accounts retain the uniqueness of their provider identities. An administrator can remove
+  an assignment from an active account while SSO is disabled.
+- **Invalidation.** Assignment changes, a linked account's changed email or role, and enabling its
+  email MFA increment its credential revision in the same transaction. The invalidation covers all
+  of that user's Adder sessions, including password sessions, and pending handoffs. The callback
+  captures the revision observed with the eligible account and exchange rechecks it before minting.
+  A refresh that races an invalidation can only mint from its prior revision and the result is stale.
+- **Trust boundary.** HTTP to the operator-configured provider is bounded and separate from message
+  previews. Only the server exchanges the authorization code for the ID token. Provider tokens are
+  discarded after validation. The app redacts the callback query from telemetry, and reverse
+  proxies must also exclude it from their access logs. Adder logout revokes the ordinary local pair.
+  Turning off SSO blocks new flows, while already-issued Adder sessions follow local expiry and revocation.
+
 ### Telemetry
 
 `telemetry/` (`observability.md` "Telemetry") records Adder's own vital signs into `ops.*` and serves them to ADMINs only (`GET /api/v1/telemetry/current`

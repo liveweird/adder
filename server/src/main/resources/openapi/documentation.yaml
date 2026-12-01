@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: adder-api
-  version: 1.45.0
+  version: 1.46.0
   description: |
     JWT-authenticated REST API for Adder — a team chat with workflow threads. It serves the Adder web app and is
     versioned by its `/api/v1` path prefix. This foundation exposes the accounts, teams, feature-flag and operational
@@ -9,8 +9,9 @@ info:
 
     Authorization model: every user is implicitly a regular user; additional global roles (`ADMIN`) are carried as
     the `roles` array and only ever ADD privileges on top of that baseline. Every operation requires a bearer
-    access token except the eight that declare `security: []` (`/login`, `/login/mfa`, `/refresh`, `/password-reset`,
-    `/password-reset/confirm`, the two probes and the live-update WebSocket, which authenticates in its first frame). Beyond that each operation states its own rule: user management (`/users`, apart from
+    access token except operations that declare `security: []`: login, login options, the MFA and OIDC login steps,
+    refresh, both password-reset steps, the two probes and the live-update WebSocket, which authenticates in its first frame.
+    Beyond that each operation states its own rule: user management (`/users`, apart from
     reading or changing one's own record where noted) and the writes on the team record are `ADMIN` only (a team's roster is edited by an ADMIN or the team's manager); reading teams, workflow templates and the tag registry is open to
     any authenticated user, and the writes on a workflow template and on the tag registry are `ADMIN` only; telemetry is `ADMIN` only. A caller without the right gets a uniform `403`, whether or not the
     addressed resource exists.
@@ -210,6 +211,106 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/login/options:
+    get:
+      tags: [auth]
+      operationId: getLoginOptions
+      summary: Get the available sign-in options
+      description: Returns the configured provider label, or a null option when SSO is disabled.
+      security: []
+      responses:
+        '200':
+          description: The available sign-in options
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginOptionsResponse' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/login/sso/start:
+    get:
+      tags: [auth]
+      operationId: startSsoLogin
+      summary: Begin an OpenID Connect sign-in
+      description: |
+        Navigate the browser to this endpoint to start an authorization code flow with PKCE S256.
+        The response sets an HttpOnly, SameSite=Lax attempt cookie (Secure and host-prefixed in production).
+        If the provider is unavailable or the request is rate-limited, the browser returns to the sign-in page with an error.
+        Disabled unless SSO_ENABLED is true. Shares a per-IP budget with callback and exchange across all replicas.
+      security: []
+      responses:
+        '302':
+          description: Navigate to the provider, or to the sign-in page after a failure
+          headers:
+            Location:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/login/sso/callback:
+    get:
+      tags: [auth]
+      operationId: completeSsoLogin
+      summary: Receive the provider's sign-in redirect
+      description: |
+        Verifies the browser attempt and exchanges the authorization code server-side. An active
+        account must have been assigned this provider identity by an administrator. The verified email
+        must match the account, and the account must have neither administrator privileges nor email MFA.
+        Redirects to /login/sso with a short-lived, browser-bound handoff code in the URL fragment,
+        or to /login with a generic error in the fragment, including on rate-limit rejection. Disabled unless SSO_ENABLED is true.
+        Shares a per-IP budget with start and exchange across all replicas.
+      security: []
+      parameters:
+        - name: code
+          in: query
+          description: The authorization code from the provider
+          schema: { type: string }
+        - name: state
+          in: query
+          description: The attempt state echoed by the provider
+          schema: { type: string }
+        - name: error
+          in: query
+          description: The error code returned by the provider
+          schema: { type: string }
+      responses:
+        '302':
+          description: Navigate to the browser handoff or the sign-in page
+          headers:
+            Location:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/login/sso/exchange:
+    post:
+      tags: [auth]
+      operationId: exchangeSsoCode
+      summary: Exchange the browser handoff for an Adder token pair
+      description: |
+        The code expires after 60 seconds and can be redeemed once, by the browser that started
+        the attempt, on any replica. The linked Adder account must remain eligible and unchanged
+        since the callback. Disabled unless SSO_ENABLED is true. Shares a per-IP budget with
+        start and callback across all replicas.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SsoExchangeRequest' }
+      responses:
+        '200':
+          description: An Adder session for the linked account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
 
@@ -600,6 +701,64 @@ paths:
               schema: { $ref: '#/components/schemas/ProblemDetail' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/users/{id}/sso:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [users]
+      operationId: getUserSsoIdentity
+      summary: Read a user's assigned sign-in identity
+      description: ADMIN only. A null identity means the user has no assigned provider identity.
+      responses:
+        '200':
+          description: The current assignment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserSsoIdentityResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    put:
+      tags: [users]
+      operationId: setUserSsoIdentity
+      summary: Assign a provider identity to an existing user
+      description: |
+        ADMIN only. The issuer comes from deployment configuration. Supply the subject from
+        that issuer. A changed assignment invalidates the target's sessions and pending SSO sign-ins.
+        Refused if SSO is disabled, if the user is an administrator or has email MFA enabled,
+        or if another user (including a deleted user) already holds the identity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserSsoIdentityRequest' }
+      responses:
+        '204': { description: Identity assigned }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    delete:
+      tags: [users]
+      operationId: deleteUserSsoIdentity
+      summary: Remove a user's assigned sign-in identity
+      description: |
+        ADMIN only. Available while SSO is disabled. Removing an assignment invalidates the user's
+        sessions and pending SSO sign-ins. A missing assignment returns 404.
+      responses:
+        '204': { description: Identity removed }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalServerError' }
 
   /api/v1/users/{id}/features:
@@ -4210,6 +4369,51 @@ components:
           description: >-
             A password longer than 71 UTF-8 bytes (the bcrypt ceiling) never matches an account: the same `401` as a wrong one.
 
+    LoginOptionsResponse:
+      type: object
+      required: [sso]
+      properties:
+        sso:
+          type: object
+          nullable: true
+          required: [label]
+          properties:
+            label: { type: string }
+
+    SsoExchangeRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          minLength: 43
+          maxLength: 43
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: The one-time handoff code from the browser callback fragment.
+
+    UserSsoIdentityRequest:
+      type: object
+      required: [subject]
+      properties:
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '^[!-~]+$'
+          description: The opaque, case-sensitive OpenID Connect subject claim. Spaces are disallowed.
+
+    UserSsoIdentityResponse:
+      type: object
+      required: [identity]
+      properties:
+        identity:
+          type: object
+          nullable: true
+          required: [issuer, subject]
+          properties:
+            issuer: { type: string }
+            subject: { type: string }
+
     LoginResponse:
       type: object
       required: [token, expiresAt, refreshToken, refreshExpiresAt, userId, roles, disabledFeatures, language]
@@ -5309,6 +5513,9 @@ components:
             - `urn:adder:problem:live-unavailable` (503, `Retry-After`): the live channel is stopping, full or without its listener.
             - `urn:adder:problem:template-gone` (400): the workflow template a room is created from is unknown or deleted.
             - `urn:adder:problem:quote-unavailable` (400): the message a post quotes is unknown, unreadable, or deleted.
+            - `urn:adder:problem:sso-disabled` (409): the deployment has not enabled OIDC identity assignment.
+            - `urn:adder:problem:sso-ineligible` (409): the target is an administrator or has email MFA enabled.
+            - `urn:adder:problem:sso-identity-conflict` (409): the provider identity is already assigned.
         title:
           type: string
           description: Short, human-readable summary of the problem type.

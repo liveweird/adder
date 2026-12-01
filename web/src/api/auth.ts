@@ -10,6 +10,15 @@ type LoginBody = paths["/api/v1/login"]["post"]["requestBody"]["content"]["appli
 type LoginOk = paths["/api/v1/login"]["post"]["responses"]["200"]["content"]["application/json"];
 type LoginSuccess = components["schemas"]["LoginResponse"];
 export type MfaChallenge = components["schemas"]["MfaChallengeResponse"];
+export type LoginOptions = components["schemas"]["LoginOptionsResponse"];
+
+/** A pending sign-in lost ownership of browser storage to a newer session boundary. */
+export class SessionChangedError extends Error {
+  constructor() {
+    super("The browser session changed while sign-in was pending");
+    this.name = "SessionChangedError";
+  }
+}
 
 export function isMfaChallenge(data: LoginOk): data is MfaChallenge {
   return "mfaRequired" in data;
@@ -51,6 +60,84 @@ export async function verifyMfa(challengeId: string, code: string): Promise<Logi
   const data = (await res.json()) as LoginSuccess;
   if (isSessionCurrent(requestSession)) persistSession(data);
   return data;
+}
+
+export async function loginOptions(): Promise<LoginOptions> {
+  const res = await fetch(`${API_BASE}/api/v1/login/options`, { signal: timeoutSignal() });
+  if (!res.ok) throw new ApiError(res.status, await safeJson(res));
+  return (await res.json()) as LoginOptions;
+}
+
+export async function exchangeSsoCode(code: string): Promise<LoginSuccess> {
+  const requestSession = getSessionSnapshot();
+  const body: components["schemas"]["SsoExchangeRequest"] = { code };
+  const res = await fetch(`${API_BASE}/api/v1/login/sso/exchange`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: timeoutSignal(),
+  });
+  if (!isSessionCurrent(requestSession)) throw new SessionChangedError();
+  if (!res.ok) {
+    const responseBody = await safeJson(res);
+    if (!isSessionCurrent(requestSession)) throw new SessionChangedError();
+    throw new ApiError(res.status, responseBody);
+  }
+  const data = (await res.json()) as LoginSuccess;
+  if (!isSessionCurrent(requestSession)) throw new SessionChangedError();
+  return data;
+}
+
+const SSO_RETURN_KEY = "adder.sso.returnTo";
+
+type ReturnLocation = { pathname?: unknown; search?: unknown; hash?: unknown };
+
+/** Only an exact same-origin path may survive the provider round trip. */
+function safeReturnLocation(value: unknown): string | null {
+  if (!value || typeof value !== "object") return null;
+  const candidate = value as ReturnLocation;
+  if (typeof candidate.pathname !== "string" || !candidate.pathname.startsWith("/") || candidate.pathname.startsWith("//")) {
+    return null;
+  }
+  const search = typeof candidate.search === "string" && candidate.search.startsWith("?") ? candidate.search : "";
+  const hash = typeof candidate.hash === "string" && candidate.hash.startsWith("#") ? candidate.hash : "";
+  try {
+    const parsed = new URL(`${candidate.pathname}${search}${hash}`, window.location.origin);
+    return parsed.origin === window.location.origin && !parsed.pathname.startsWith("//")
+      ? `${parsed.pathname}${parsed.search}${parsed.hash}`
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function startSsoLogin(from?: ReturnLocation | null): void {
+  try {
+    const safe = safeReturnLocation(from);
+    if (safe) sessionStorage.setItem(SSO_RETURN_KEY, safe);
+    else sessionStorage.removeItem(SSO_RETURN_KEY);
+  } catch {
+    // Blocked storage only loses the post-login destination.
+  }
+  window.location.assign(`${API_BASE}/api/v1/login/sso/start`);
+}
+
+export function ssoReturnLocation(consume: boolean): string | null {
+  try {
+    const raw = sessionStorage.getItem(SSO_RETURN_KEY);
+    if (consume) sessionStorage.removeItem(SSO_RETURN_KEY);
+    if (raw === null) return null;
+    const parsed = new URL(raw, window.location.origin);
+    if (
+      parsed.origin !== window.location.origin
+      || !raw.startsWith("/")
+      || raw.startsWith("//")
+      || parsed.pathname.startsWith("//")
+    ) return null;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
 }
 
 type PasswordResetBody =

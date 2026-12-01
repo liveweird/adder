@@ -86,6 +86,7 @@ internal class RateLimitAuditThrottle(
  */
 object RateLimits {
     const val LOGIN = "login"
+    const val SSO = "sso"
     const val REFRESH = "refresh"
     const val PASSWORD_RESET = "password-reset"
     const val MFA = "mfa"
@@ -254,6 +255,8 @@ object RateLimits {
     private const val PASSWORD_RESET_CONFIRM_PER_MINUTE = 10
     private const val LOGIN_PER_MINUTE_PRODUCTION = 10
     private const val LOGIN_PER_MINUTE_DEVELOPMENT = 1000
+    private const val SSO_PER_MINUTE_PRODUCTION = 120
+    private const val SSO_PER_MINUTE_DEVELOPMENT = 300
     private const val RESET_PER_MINUTE_PRODUCTION = 5
     private const val RESET_PER_MINUTE_DEVELOPMENT = 100
 
@@ -269,6 +272,10 @@ object RateLimits {
     internal fun Application.loginLimit() = configuredLimit(
         "security.rateLimit.loginPerMinute",
         if (developmentMode) LOGIN_PER_MINUTE_DEVELOPMENT else LOGIN_PER_MINUTE_PRODUCTION,
+    )
+    internal fun Application.ssoLimit() = configuredLimit(
+        "security.rateLimit.ssoPerMinute",
+        if (developmentMode) SSO_PER_MINUTE_DEVELOPMENT else SSO_PER_MINUTE_PRODUCTION,
     )
     internal fun Application.refreshLimit() = configuredLimit("security.rateLimit.refreshPerMinute", DEFAULT_REFRESH_PER_MINUTE)
     internal fun Application.liveConnectLimit() =

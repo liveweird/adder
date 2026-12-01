@@ -18,6 +18,7 @@ import PageHeader from "../components/PageHeader";
 import { FORM_MAX_WIDTH } from "../utils/layout";
 import { usersPath } from "../utils/userLinks";
 import FormErrorAlert from "../components/FormErrorAlert";
+import UserSsoIdentityPanel from "../components/UserSsoIdentityPanel";
 import classes from "../components/ManagementSurface.module.css";
 
 export default function EditUser() {
@@ -126,6 +127,13 @@ export default function EditUser() {
                 </Group>
               </Stack>
             </form>
+          )}
+          {data && (
+            <UserSsoIdentityPanel
+              userId={id}
+              administrator={data.roles.includes("ADMIN")}
+              emailMfaEnabled={!(data.disabledFeatures ?? []).includes("MFA")}
+            />
           )}
         </Stack>
       </Paper>

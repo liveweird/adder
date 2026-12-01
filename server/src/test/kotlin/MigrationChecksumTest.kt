@@ -82,6 +82,8 @@ class MigrationChecksumTest {
         "V58__share_http_rate_limits.sql" to -212062878,
         "V59__share_digest_recipient_pacing.sql" to 465030050,
         "V60__share_operation_leases.sql" to -898414099,
+        "V61__sso_identities.sql" to -169821995,
+        "V62__sso_protocol_state.sql" to -1638717665,
     )
 
     @Test

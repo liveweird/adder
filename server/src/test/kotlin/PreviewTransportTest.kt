@@ -2,7 +2,7 @@ package ch.nokillswit
 
 import ch.nokillswit.infra.outbound.BlockedPreviewUrlException
 import ch.nokillswit.infra.outbound.MAX_PREVIEW_URL_LENGTH
-import ch.nokillswit.infra.outbound.DirectPreviewSocketFactory
+import ch.nokillswit.infra.outbound.DirectSocketFactory
 import ch.nokillswit.infra.outbound.PreviewKind
 import ch.nokillswit.infra.outbound.PublicLinkPreviewFetcher
 import ch.nokillswit.infra.outbound.ValidatedPreviewTarget
@@ -535,13 +535,13 @@ class PreviewTransportTest {
 
     @Test
     fun directSocketFactoryRefusesEveryPreconnectedSocketOverload() {
-        DirectPreviewSocketFactory.createSocket().close()
+        DirectSocketFactory.createSocket().close()
         val address = InetAddress.getLoopbackAddress()
 
-        assertFailsWith<SocketException> { DirectPreviewSocketFactory.createSocket("localhost", 443) }
-        assertFailsWith<SocketException> { DirectPreviewSocketFactory.createSocket("localhost", 443, address, 0) }
-        assertFailsWith<SocketException> { DirectPreviewSocketFactory.createSocket(address, 443) }
-        assertFailsWith<SocketException> { DirectPreviewSocketFactory.createSocket(address, 443, address, 0) }
+        assertFailsWith<SocketException> { DirectSocketFactory.createSocket("localhost", 443) }
+        assertFailsWith<SocketException> { DirectSocketFactory.createSocket("localhost", 443, address, 0) }
+        assertFailsWith<SocketException> { DirectSocketFactory.createSocket(address, 443) }
+        assertFailsWith<SocketException> { DirectSocketFactory.createSocket(address, 443, address, 0) }
     }
 
     private fun fixtureFetcher(resolved: () -> Unit = {}) =

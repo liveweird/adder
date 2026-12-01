@@ -36,6 +36,7 @@ import classes from "./theme.module.css";
 // The ADMIN telemetry panel: a lazy chunk a non-admin never downloads (it is only mounted for an ADMIN with the panel open).
 const TelemetryPanel = lazy(() => import("./components/TelemetryPanel"));
 const Login = lazy(() => import("./pages/Login"));
+const SsoCallback = lazy(() => import("./pages/SsoCallback"));
 const Home = lazy(() => import("./pages/Home"));
 const Search = lazy(() => import("./pages/Search"));
 const RoomSearch = lazy(() => import("./pages/RoomSearch"));
@@ -246,6 +247,8 @@ export default function App() {
             </RedirectIfAuthed>
           }
         />
+        {/* The one-time handoff starts signed out and must scrub its URL fragment before exchanging it. */}
+        <Route path="/login/sso" element={<SsoCallback />} />
         <Route
           path="/reset-password"
           element={

@@ -348,6 +348,14 @@ design is multi-process-safe (two replicas, a rolling deploy) and kept that way 
 and the number of suppressed repetitions. Events are coalesced per caller and stage. Audit and request logs keep the URL, its query
 string and remote content out of diagnostics. A refused thumbnail can accompany an otherwise available text preview.
 
+### OpenID Connect sign-in
+
+`login.sso_success` identifies the authenticated Adder user. `login.sso_failure` records a bounded
+reason for a failed attempt. `user.sso_assigned` and `user.sso_unlinked` identify the acting administrator
+and target account. The audit trail omits provider subject and email claims, authorization and handoff
+codes, tokens, cookies and client credentials. The existing `ScrubbedSpanExporter` removes URL query
+attributes from every exported span, including the OIDC callback.
+
 ### Not yet ported
 
 Flow's sync-job, data-source, metrics and capacity audit events (`data_source.*`, `sync_job.*`, `team.capacity_*`, `public_holiday.*`,
