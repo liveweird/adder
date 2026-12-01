@@ -3,25 +3,18 @@ package ch.nokillswit.infra.outbound
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InterruptedIOException
-import java.net.InetAddress
 import java.net.Proxy
-import java.net.Socket
-import java.net.SocketException
 import java.net.UnknownHostException
 import java.time.Duration
 import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.FutureTask
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
-import javax.net.SocketFactory
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Authenticator
 import okhttp3.Call
@@ -32,8 +25,6 @@ import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 private const val PREVIEW_WORKERS = 2
 private const val PREVIEW_QUEUE_CAPACITY = 8
@@ -219,7 +210,7 @@ private class PreviewOperation(
         return OkHttpClient.Builder()
             .dns(pinnedDns)
             .proxy(Proxy.NO_PROXY)
-            .socketFactory(DirectPreviewSocketFactory)
+            .socketFactory(DirectSocketFactory)
             .connectionPool(pool)
             .followRedirects(false)
             .followSslRedirects(false)
@@ -261,36 +252,6 @@ private fun readCapped(response: Response, limit: Int): ByteArray {
     return output.toByteArray()
 }
 
-private suspend fun <T> ExecutorService.awaitBounded(onCancel: () -> Unit, block: () -> T): T =
-    suspendCancellableCoroutine { continuation ->
-        val task = object : FutureTask<T>(block) {
-            override fun done() {
-                if (!continuation.isActive) return
-                try {
-                    continuation.resume(get())
-                } catch (_: java.util.concurrent.CancellationException) {
-                    return
-                } catch (cause: ExecutionException) {
-                    continuation.resumeWithException(cause.cause ?: cause)
-                } catch (cause: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    continuation.resumeWithException(cause)
-                }
-            }
-        }
-        continuation.invokeOnCancellation {
-            onCancel()
-            task.cancel(true)
-            (this as? ThreadPoolExecutor)?.remove(task)
-        }
-        try {
-            execute(task)
-        } catch (cause: RejectedExecutionException) {
-            task.cancel(true)
-            if (continuation.isActive) continuation.resumeWithException(cause)
-        }
-    }
-
 private fun previewExecutor(): ExecutorService = ThreadPoolExecutor(
     PREVIEW_WORKERS,
     PREVIEW_WORKERS,
@@ -307,12 +268,3 @@ private data class OptionalPreviewImage(val image: PreviewImage? = null, val blo
 private class PreviewTooLargeException : IOException()
 private val HTML_MEDIA_TYPES = setOf("text/html", "application/xhtml+xml")
 private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
-
-internal object DirectPreviewSocketFactory : SocketFactory() {
-    override fun createSocket(): Socket = Socket(Proxy.NO_PROXY)
-    override fun createSocket(host: String, port: Int): Socket = unsupported()
-    override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket = unsupported()
-    override fun createSocket(host: InetAddress, port: Int): Socket = unsupported()
-    override fun createSocket(host: InetAddress, port: Int, localHost: InetAddress, localPort: Int): Socket = unsupported()
-    private fun unsupported(): Socket = throw SocketException("connected socket creation is disabled")
-}
