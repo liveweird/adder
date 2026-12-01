@@ -60,10 +60,15 @@ object ProblemTypes {
     /** The message a post quotes is unknown, of another thread or room, or deleted (400). */
     const val QUOTE_UNAVAILABLE = "urn:adder:problem:quote-unavailable"
 
+    /** The deployment has not enabled identity assignment (409). */
+    const val SSO_DISABLED = "urn:adder:problem:sso-disabled"
+    const val SSO_INELIGIBLE = "urn:adder:problem:sso-ineligible"
+    const val SSO_IDENTITY_CONFLICT = "urn:adder:problem:sso-identity-conflict"
+
     /** Every registered URI; the spec's list and the main sources are diffed against it. */
     val ALL: Set<String> = setOf(
         REVISION_CONFLICT, LAST_OWNER, ROOM_ARCHIVED, THREAD_CLOSED, STATUS_IN_USE, FIELD_TYPE_IMMUTABLE, ROOM_BUSY, PIN_LIMIT,
         REACTION_LIMIT, SEARCH_TIMEOUT, SEARCH_BUSY, READ_TIMEOUT, READ_BUSY, LIVE_UNAVAILABLE, LIVE_SOCKET_LIMIT, TEMPLATE_GONE,
-        QUOTE_UNAVAILABLE, THREAD_MERGED,
+        QUOTE_UNAVAILABLE, THREAD_MERGED, SSO_DISABLED, SSO_INELIGIBLE, SSO_IDENTITY_CONFLICT,
     )
 }

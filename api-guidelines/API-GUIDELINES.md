@@ -700,6 +700,9 @@ current API — extend this list as domain features land):
   Last writer wins by design. Repeating the same state returns an idempotent `204` (`ThreadWatchTest`).
 - **Notification preferences** — `PUT /api/v1/users/{id}/notification-preferences` replaces the entire preference set.
   Last writer wins. Clients should read the current set before replacing it (`NotificationPreferencesTest`).
+- **OIDC identity assignment** — `PUT /api/v1/users/{id}/sso` replaces the single provider identity
+  under the target user's row lock. Last writer wins. Only an eligible account can accept the write.
+  An actual assignment change increments the credential revision to end prior sessions and handoffs.
 - **Thread tags** — `PUT /api/v1/rooms/{id}/threads/{number}/tags` replaces the whole tag set under the room lock.
   `X-Expected-Revision` uses the same thread revision as the details PUT. A stale revision returns `409 revision-conflict`.
   Sending the same set with the current revision returns `204` without incrementing it (`ThreadTagsTest`).

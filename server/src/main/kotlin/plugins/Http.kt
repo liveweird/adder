@@ -63,6 +63,7 @@ private const val LIVE_SOCKET_PATH = "/api/v1/live"
 private val SMALL_BODY_PATHS = setOf(
     "/api/v1/login",
     "/api/v1/login/mfa",
+    "/api/v1/login/sso/exchange",
     "/api/v1/refresh",
     "/api/v1/password-reset",
     "/api/v1/password-reset/confirm",
@@ -75,7 +76,7 @@ private val ROOM_SMALL_PUT_PATH =
     Regex("^/api/v1/rooms/[^/]+/(threads/[^/]+/(status|owner|read-marker|watch|mute|tags|merge)|join-requests/[^/]+)$")
 private val THREAD_CREATE_PATH = Regex("^/api/v1/rooms/[^/]+/threads$")
 private val THREAD_DETAILS_PATH = Regex("^/api/v1/rooms/[^/]+/threads/[^/]+$")
-private val NOTIFICATION_PREFERENCES_PATH = Regex("^/api/v1/users/[^/]+/notification-preferences$")
+private val USER_SETTINGS_PATH = Regex("^/api/v1/users/[^/]+/(notification-preferences|sso)$")
 private val PIN_PATH = Regex("^/api/v1/rooms/[^/]+/(threads|messages)/[^/]+/pin$")
 private val MESSAGE_POST_PATH = Regex("^/api/v1/rooms/[^/]+/threads/[^/]+/messages$")
 private val MESSAGE_REACTION_PATH = Regex("^/api/v1/rooms/[^/]+/messages/[^/]+/reaction$")
@@ -113,7 +114,7 @@ internal fun requestBodyLimit(call: ApplicationCall): Long {
             MAX_SMALL_REQUEST_BODY_BYTES
         method == HttpMethod.Put && ROOM_SMALL_PUT_PATH.matches(path) -> MAX_SMALL_REQUEST_BODY_BYTES
         method == HttpMethod.Put && PIN_PATH.matches(path) -> MAX_SMALL_REQUEST_BODY_BYTES
-        method == HttpMethod.Put && NOTIFICATION_PREFERENCES_PATH.matches(path) -> MAX_SMALL_REQUEST_BODY_BYTES
+        method == HttpMethod.Put && USER_SETTINGS_PATH.matches(path) -> MAX_SMALL_REQUEST_BODY_BYTES
         method == HttpMethod.Put && MESSAGE_REACTION_PATH.matches(path) -> MAX_SMALL_REQUEST_BODY_BYTES
         method == HttpMethod.Post && MESSAGE_POST_PATH.matches(path) -> MAX_MESSAGE_REQUEST_BODY_BYTES
         method == HttpMethod.Put && MESSAGE_EDIT_PATH.matches(path) -> MAX_MESSAGE_REQUEST_BODY_BYTES

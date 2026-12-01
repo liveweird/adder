@@ -1,18 +1,18 @@
 package ch.nokillswit.users
 
+import ch.nokillswit.infra.db.SoftDeletable
+import ch.nokillswit.infra.db.active
 import ch.nokillswit.infra.db.containsNormalized
+import ch.nokillswit.infra.db.nowMillis
+import ch.nokillswit.infra.notify.notifyLiveAccount
 import ch.nokillswit.infra.paging.PageRequest
 import ch.nokillswit.infra.paging.applyPaging
 import ch.nokillswit.infra.validation.canonicalEmail
 import io.ktor.util.AttributeKey
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
-import ch.nokillswit.infra.db.SoftDeletable
-import ch.nokillswit.infra.db.active
-import ch.nokillswit.infra.db.nowMillis
-import ch.nokillswit.infra.notify.notifyLiveAccount
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.core.dao.id.UIntIdTable
+import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
 import org.jetbrains.exposed.v1.r2dbc.*
 import org.jetbrains.exposed.v1.r2dbc.transactions.suspendTransaction
 
@@ -61,6 +61,8 @@ data class UserDirectoryResult(
 )
 
 class UserService(private val database: R2dbcDatabase) {
+    private val records = UserRecords(database)
+
     object Users : UIntIdTable("users"), SoftDeletable {
         val name = varchar("name", length = 50)
         // Uniqueness is enforced by a partial unique index (active rows only) in migration V1,
@@ -73,6 +75,8 @@ class UserService(private val database: R2dbcDatabase) {
         override val markedAsDeleted = bool("marked_as_deleted").default(false)
         val passwordChangedAt = long("password_changed_at").default(0)
         val credentialRevision = long("credential_revision").default(0)
+        val ssoIssuer = varchar("sso_issuer", MAX_SSO_ISSUER_LENGTH).nullable()
+        val ssoSubject = varchar("sso_subject", MAX_SSO_SUBJECT_LENGTH).nullable()
         // Per-user language (V1): sign-in UI language + the language of every email sent
         // to the user. No CHECK — SUPPORTED_LANGUAGES is the whitelist.
         val language = varchar("language", length = 10).default("en")
@@ -113,7 +117,7 @@ class UserService(private val database: R2dbcDatabase) {
             .where { (Users.id eq id) and Users.active() }
             .toList()
             .singleOrNull()
-            ?.let { it.toUser(featuresOf(it[Users.id].value)) }
+            ?.let { records.materialize(it) }
     }
 
     /**
@@ -136,8 +140,16 @@ class UserService(private val database: R2dbcDatabase) {
             .where { (Users.email eq canonicalEmail(email)) and Users.active() }
             .toList()
             .singleOrNull()
-            ?.let { it[Users.id].value to it.toUser(featuresOf(it[Users.id].value)) }
+            ?.let { it[Users.id].value to records.materialize(it) }
     }
+
+    suspend fun findSsoUser(issuer: String, subject: String, email: String): Pair<UInt, User>? =
+        records.findSsoUser(issuer, subject, email)
+    suspend fun readSsoUser(userId: UInt, credentialRevision: Long): User? = records.readSsoUser(userId, credentialRevision)
+    suspend fun ssoIdentity(id: UInt): SsoIdentityStanding? = records.ssoIdentity(id)
+    suspend fun assignSsoIdentity(id: UInt, issuer: String, subject: String): SsoAssignment =
+        records.assignSsoIdentity(id, issuer, subject)
+    suspend fun clearSsoIdentity(id: UInt): Boolean = records.clearSsoIdentity(id)
 
     // The plaintext rules (min length, bcrypt byte ceiling) are route-side by necessity:
     // only the bcrypt hash ever reaches the service.
@@ -165,10 +177,10 @@ class UserService(private val database: R2dbcDatabase) {
                 .applyPaging(paging, SORTABLE_COLUMNS)
                 .toList()
             // One batch query for the page's disabled sets — not a per-row lookup.
-            val featuresByUser = disabledFeaturesByUserIds(rows.map { it[Users.id].value })
+            val featuresByUser = records.disabledFeaturesByUserIds(rows.map { it[Users.id].value })
             val items = rows.map { row ->
                 val id = row[Users.id].value
-                row.toUser(featuresByUser[id].orEmpty().toSet()).toResponse(id)
+                records.materialize(row, featuresByUser[id].orEmpty().toSet()).toResponse(id)
             }
             UserListResult(items = items, total = total)
         }
@@ -210,17 +222,23 @@ class UserService(private val database: R2dbcDatabase) {
      * replace, not a transition.
      */
     suspend fun setDisabledFeatures(id: UInt, features: Set<Feature>): Int = suspendTransaction(database) {
-        val exists = Users.select(Users.id)
+        val account = Users.select(Users.id, Users.ssoIssuer, Users.credentialRevision)
             .where { (Users.id eq id) and Users.active() }
-            .toList()
-            .isNotEmpty()
-        if (!exists) return@suspendTransaction 0
+            .forUpdate(ForUpdateOption.PostgreSQL.ForNoKeyUpdate).toList().singleOrNull()
+            ?: return@suspendTransaction 0
+        val previous = records.featuresOf(id)
+        if (previous == features) return@suspendTransaction 1
         UserDisabledFeatures.deleteWhere { UserDisabledFeatures.userId eq id }
         features.forEach { f ->
             UserDisabledFeatures.insert {
                 it[userId] = id
                 it[feature] = f.name
             }
+        }
+        val enabledMfa = Feature.MFA in previous && Feature.MFA !in features
+        if (enabledMfa && account[Users.ssoIssuer] != null) {
+            Users.update({ Users.id eq id }) { it[credentialRevision] = credentialRevision + 1 }
+            notifyLiveAccount(id)
         }
         1
     }
@@ -238,15 +256,24 @@ class UserService(private val database: R2dbcDatabase) {
     suspend fun updateGuarded(id: UInt, name: String, email: String, role: UserRole): GuardedMutation =
         suspendTransaction(database) {
             validateNameAndEmail(name, email) // re-checked service-side so direct callers stay guarded
-            val existingRole = activeRole(id) ?: return@suspendTransaction GuardedMutation.NOT_FOUND
-            if (existingRole == UserRole.ADMIN && role != UserRole.ADMIN && lockedActiveAdminCount() <= 1) {
+            // Every user update takes locks in the same order: active admins, then target. This retains the last-admin invariant and
+            // serializes an Okta assignment with promotion/email changes without a target/admin lock cycle.
+            val adminCount = lockedActiveAdminCount()
+            val row = Users.selectAll().where { (Users.id eq id) and Users.active() }
+                .forUpdate(ForUpdateOption.PostgreSQL.ForNoKeyUpdate).toList().singleOrNull()
+                ?: return@suspendTransaction GuardedMutation.NOT_FOUND
+            val existingRole = UserRole.valueOf(row[Users.role])
+            if (existingRole == UserRole.ADMIN && role != UserRole.ADMIN && adminCount <= 1) {
                 return@suspendTransaction GuardedMutation.LAST_ADMIN
             }
+            val canonical = canonicalEmail(email)
+            val invalidateSso = row[Users.ssoIssuer] != null && (row[Users.email] != canonical || existingRole != role)
             val rows = Users.update({ (Users.id eq id) and Users.active() }) {
                 it[Users.name] = name
                 // Canonical identity, folded here too (defense-in-depth like findWithIdByEmail).
-                it[Users.email] = canonicalEmail(email)
+                it[Users.email] = canonical
                 it[Users.role] = role.name
+                if (invalidateSso) it[credentialRevision] = credentialRevision + 1
             }
             if (rows > 0) notifyLiveAccount(id)
             if (rows == 0) GuardedMutation.NOT_FOUND else GuardedMutation.DONE
@@ -257,8 +284,12 @@ class UserService(private val database: R2dbcDatabase) {
      * blocks login, refresh rejects `user_gone`, the V1 partial index frees the email.
      */
     suspend fun deleteGuarded(id: UInt): GuardedMutation = suspendTransaction(database) {
-        val existingRole = activeRole(id) ?: return@suspendTransaction GuardedMutation.NOT_FOUND
-        if (existingRole == UserRole.ADMIN && lockedActiveAdminCount() <= 1) {
+        val adminCount = lockedActiveAdminCount()
+        val row = Users.select(Users.role).where { (Users.id eq id) and Users.active() }
+            .forUpdate(ForUpdateOption.PostgreSQL.ForNoKeyUpdate).toList().singleOrNull()
+            ?: return@suspendTransaction GuardedMutation.NOT_FOUND
+        val existingRole = UserRole.valueOf(row[Users.role])
+        if (existingRole == UserRole.ADMIN && adminCount <= 1) {
             return@suspendTransaction GuardedMutation.LAST_ADMIN
         }
         val rows = Users.update({ (Users.id eq id) and Users.active() }) {
@@ -274,19 +305,13 @@ class UserService(private val database: R2dbcDatabase) {
         Users.selectAll().where { (Users.role eq UserRole.ADMIN.name) and Users.active() }.count()
     }
 
-    private suspend fun activeRole(id: UInt): UserRole? =
-        Users.select(Users.role)
-            .where { (Users.id eq id) and Users.active() }
-            .toList()
-            .singleOrNull()
-            ?.let { UserRole.valueOf(it[Users.role]) }
-
     // FOR UPDATE on the active-admin rows serializes concurrent admin mutations: the second
     // transaction blocks on the first's locks and re-evaluates the predicate after its commit,
     // so a demoted/deleted row no longer counts. Admins are few — counting in memory is fine.
     private suspend fun lockedActiveAdminCount(): Int =
         Users.selectAll()
             .where { (Users.role eq UserRole.ADMIN.name) and Users.active() }
+            .orderBy(Users.id to SortOrder.ASC)
             .forUpdate()
             .toList()
             .size
@@ -332,30 +357,6 @@ class UserService(private val database: R2dbcDatabase) {
         Users.selectAll().where { (Users.passwordHash eq hash) and Users.active() }.count()
     }
 
-    private suspend fun featuresOf(id: UInt): Set<Feature> =
-        UserDisabledFeatures.selectAll()
-            .where { UserDisabledFeatures.userId eq id }
-            .map { Feature.valueOf(it[UserDisabledFeatures.feature]) }
-            .toList()
-            .toSet()
-
-    private suspend fun disabledFeaturesByUserIds(ids: List<UInt>): Map<UInt, List<Feature>> =
-        if (ids.isEmpty()) emptyMap()
-        else UserDisabledFeatures.selectAll()
-            .where { UserDisabledFeatures.userId inList ids }
-            .toList()
-            .groupBy({ it[UserDisabledFeatures.userId].value }, { Feature.valueOf(it[UserDisabledFeatures.feature]) })
-
-    private fun ResultRow.toUser(disabledFeatures: Set<Feature> = emptySet()): User = User(
-        name = this[Users.name],
-        email = this[Users.email],
-        passwordHash = this[Users.passwordHash],
-        role = UserRole.valueOf(this[Users.role]),
-        disabledFeatures = disabledFeatures,
-        passwordChangedAt = this[Users.passwordChangedAt],
-        credentialRevision = this[Users.credentialRevision],
-        language = this[Users.language],
-    )
 }
 
 /**

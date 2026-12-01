@@ -129,6 +129,21 @@ spec:
                   name: adder-secrets
                   key: SMTP_PASSWORD
                   optional: true
+            # Optional OIDC sign-in. Register this ingress's HTTPS callback with the provider.
+            - name: SSO_ENABLED
+              value: "false"
+            - name: SSO_ISSUER
+              value: ""
+            - name: SSO_CLIENT_ID
+              value: ""
+            - name: SSO_REDIRECT_URI
+              value: ""
+            - name: SSO_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: adder-secrets
+                  key: SSO_CLIENT_SECRET
+                  optional: true
           # Keep serving for a few seconds after the pod is told to stop: the Service endpoint (and the ingress behind it) is
           # removed in parallel with the stop, and a request routed in that gap would meet a closing server. The sleep is
           # counted inside terminationGracePeriodSeconds (above); the image has `sleep` (coreutils), and the app is not told

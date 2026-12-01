@@ -7,6 +7,12 @@ Adder is **a chat tool crossed with an issue tracker** (rooms and threads, each 
 
 ## What's here today
 
+### Optional Okta sign-in (1.46.0)
+
+Organizations can enable OpenID Connect sign-in with Okta. An administrator links the provider
+identity to an existing Adder account, so room access, roles, and history stay with that account.
+The [setup guide](#sign-in-with-okta) covers configuration and identity assignment.
+
 ### Clearer account and administration views (1.45.0)
 
 Sign-in and settings fit narrow screens. Registry row actions stay visible while their tables scroll, and notification switches keep their delivery-channel labels on phones. Profiles, room creation, global search, the changelog and telemetry have clearer layouts. The thread composer takes up less space and keeps its accessible Reply name.
@@ -391,6 +397,43 @@ OrbStack without `/var/run/docker.sock`, export `DOCKER_HOST=unix://$HOME/.orbst
 first. See [dependency maintenance](.claude/docs/dependencies.md) for compatibility pins,
 automated updates, and runtime verification. The gates, timed the way CI runs them: `scripts/gates.sh [server|web|e2e|all]`.
 
+## Sign in with Okta
+
+Adder can offer **Sign in with Okta** beside password sign-in. This option is disabled by default.
+An Adder administrator assigns each Okta identity to an existing account. The same account keeps its
+room memberships, ownership, and message history. Administrator and email-MFA accounts use password
+sign-in and their configured second factor. Serve the Adder SPA and API on the same origin for SSO,
+as in the supplied Docker and Kubernetes deployments.
+
+1. In Okta, create a dedicated **OIDC Web Application** for this Adder deployment. Enable
+   **Authorization Code** and **Require PKCE**. Register the exact sign-in redirect URI
+   `https://<adder-host>/api/v1/login/sso/callback` and assign the intended users or groups.
+   Use client-secret basic authentication and an authorization server that returns `email` and
+   boolean `email_verified` in the ID token for the `openid email` scopes.
+   [Okta redirect setup](https://developer.okta.com/docs/guides/sign-into-web-app-redirect/main/)
+   · [Okta ID token claims](https://developer.okta.com/docs/api/openapi/okta-oauth/guides/overview#id-token)
+2. Set `SSO_ENABLED=true`, `SSO_ISSUER` to the exact issuer advertised by Okta discovery,
+   `SSO_CLIENT_ID` and `SSO_CLIENT_SECRET` from the client registration, and `SSO_REDIRECT_URI`
+   to the registered callback. `SSO_LABEL` defaults to `Okta` and can be overridden. Use the deployment
+   secret store for the client secret. The Kubernetes deployment reads `SSO_CLIENT_SECRET` from
+   `adder-secrets`. Production requires HTTPS for both the issuer and the callback.
+3. In **Users → Edit → Single sign-on**, enter the user's exact OpenID Connect `sub` claim for
+   the configured issuer and Adder client. Use the value confirmed by your Okta administrator.
+   At sign-in, the provider's verified email must also match the user's Adder email.
+
+Assigning, replacing, or removing an identity signs the affected user out of Adder. Removing the
+assignment blocks future Okta sign-ins and the user's password still works. If you need to reuse an
+identity on another account, remove its assignment before deleting the original account. Once
+deleted, the account keeps the identity reserved. Adder sign-out ends the local session while the
+browser's Okta session may remain open.
+
+To turn off the entry point, set `SSO_ENABLED=false` and restart the app. Existing Adder sessions can
+continue until normal expiry or revocation. Removing the account's assignment also invalidates its
+sessions. On a reverse proxy, use an access-log format that excludes callback query strings.
+
+The [SSO browser test runbook](e2e/README.md#okta-sign-in-journey) runs the full redirect without
+access to an Okta tenant.
+
 ## Configuration (environment variables)
 
 `server/src/main/resources/application.yaml` is the authoritative reference — every setting there
@@ -421,6 +464,13 @@ For a hosted deployment, supply the settings through the app's environment and s
 | `LOGIN_LOCKOUT_MFA_DECAY_SECONDS` | `86400` | How long after the last escalated lock ends its level is forgotten, and the period of the per-account wrong-code counter (a fixed window from its first failure: threshold wrong codes inside it trip an escalated lock even when paced). A successful sign-in or a confirmed reset forgets both at once. |
 | `LOGIN_LOCKOUT_MAX_TRACKED` | `10000` | Maximum PostgreSQL rows for ordinary untrusted login identities; new identities receive 429 at capacity. Proved accounts have one additional stable reservation per user. |
 | `LOGIN_RATE_LIMIT_PER_MINUTE` | *(blank)* | Per-IP login bucket; blank follows the mode (10 prod / 1000 dev). |
+| `SSO_ENABLED` | `false` | Offer OpenID Connect sign-in to accounts with an assigned identity. |
+| `SSO_ISSUER` | *(blank)* | Exact OpenID Connect issuer. Required when SSO is enabled. |
+| `SSO_CLIENT_ID` | *(blank)* | Client ID for this Adder deployment. Required when SSO is enabled. |
+| `SSO_CLIENT_SECRET` | *(blank)* | Confidential client secret. Required when SSO is enabled. |
+| `SSO_REDIRECT_URI` | *(blank)* | Exact registered Adder callback URL. Required when SSO is enabled. |
+| `SSO_LABEL` | `Okta` | Provider name displayed on the sign-in button. |
+| `SSO_RATE_LIMIT_PER_MINUTE` | *(blank)* | Shared per-IP bucket for OIDC start, callback and exchange. Blank uses 120 in production and 300 in development. |
 | `REFRESH_RATE_LIMIT_PER_MINUTE` | *(blank)* | Per-IP refresh bucket (blank = 30). |
 | `READY_RATE_LIMIT_PER_MINUTE` | *(blank)* | Per-IP bucket on `GET /api/v1/ready` (blank = 60; the kubelet probes 12/min). |
 | `PASSWORD_RESET_RATE_LIMIT_PER_MINUTE` | *(blank)* | Per-IP reset bucket; blank follows the mode (5 prod / 100 dev). |
@@ -440,7 +490,7 @@ For a hosted deployment, supply the settings through the app's environment and s
 | `LIVE_CONNECT_RATE_LIMIT_PER_MINUTE` | *(blank)* | Per-IP bucket on the WebSocket upgrade `GET /api/v1/live`; blank = 600 in every mode. |
 | `DATA_ENCRYPTION_KEY` | *(dev key, burned)* | AES-256-GCM key (64 hex) for stored browser-push endpoints — the dev default is burned, production refuses it. Back it up apart from the database. |
 | `DATA_ENCRYPTION_KEY_PREVIOUS` | *(blank)* | Decrypt-only fallback during rotation. Keep it until browser subscriptions encrypted with the old key have been re-registered, removed, or expired and pending MFA challenges under that key have expired. |
-| `SECURITY_CSRF_ENABLED` | `false` | CSRF plugin gate — off (bearer JWT, no cookies). |
+| `SECURITY_CSRF_ENABLED` | `false` | CSRF plugin gate. Authenticated API calls use bearer JWTs, and OIDC has its own state and cookie binding. |
 | `JWT_SECRET` | `secret` | HMAC key for the access/refresh pair — production requires a private 64-hex key (`openssl rand -hex 32`); the placeholders and compose demo key are burned. |
 | `JWT_ISSUER` | `http://0.0.0.0:8087/` | The `iss` claim the verifier requires. |
 | `JWT_AUDIENCE` | `adder-api` | The `aud` claim the verifier requires. |

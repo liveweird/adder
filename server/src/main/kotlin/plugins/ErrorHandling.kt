@@ -14,6 +14,7 @@ import io.ktor.server.auth.principal
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.content.TextContent
 import io.ktor.http.decodeURLPart
 import io.ktor.http.withCharset
@@ -26,6 +27,7 @@ import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.path
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondRedirect
 import io.ktor.util.cio.ChannelWriteException
 import io.ktor.utils.io.ClosedByteChannelException
 import io.r2dbc.spi.R2dbcException
@@ -248,7 +250,13 @@ fun Application.configureErrorHandling() {
                 )
                 audit("rate_limit.exceeded", *(if (userId == null) fields else fields + ("byUserId" to userId.toLong())))
             }
-            call.respondProblem(status, "Rate limit exceeded — retry later")
+            // The OIDC GET steps are browser navigations. Clear any provider code and state
+            // from the address bar even if the request was refused before its handler ran.
+            if (bucket == RateLimits.SSO && call.request.local.method == HttpMethod.Get) {
+                call.respondRedirect("/login#sso_error=failed")
+            } else {
+                call.respondProblem(status, "Rate limit exceeded — retry later")
+            }
         }
         // Routing's wrong-method-on-an-existing-path rejection is a bodiless 405; give it the
         // RFC 7807 body every other error carries (MT-004; API-ERR-001). No `Allow` header —

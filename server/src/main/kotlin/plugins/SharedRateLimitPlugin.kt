@@ -34,6 +34,7 @@ internal fun Application.installRateLimits() {
     val sharedIpBuckets = with(RateLimits) {
         mapOf(
             LOGIN to loginLimit(),
+            SSO to ssoLimit(),
             REFRESH to refreshLimit(),
             PASSWORD_RESET to passwordResetLimit(),
             MFA to mfaLimit(),

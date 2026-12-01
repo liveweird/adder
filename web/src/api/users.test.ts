@@ -4,10 +4,13 @@ import {
   changeUserPassword,
   createUser,
   deleteUser,
+  deleteUserSsoIdentity,
   getUser,
   getUserDirectoryEntry,
+  getUserSsoIdentity,
   listUsers,
   searchUserDirectory,
+  setUserSsoIdentity,
   updateUser,
 } from "./users";
 
@@ -86,6 +89,27 @@ describe("users API wrappers", () => {
     const [url, init] = lastCall();
     expect(url).toBe("/api/v1/users/2");
     expect(init.method).toBe("DELETE");
+  });
+
+  test("single sign-on identity wrappers use the dedicated user resource", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse(200, {
+      identity: { issuer: "https://example.okta.com", subject: "00u-7" },
+    }));
+    await expect(getUserSsoIdentity(7)).resolves.toEqual({
+      identity: { issuer: "https://example.okta.com", subject: "00u-7" },
+    });
+    expect(lastCall()[0]).toBe("/api/v1/users/7/sso");
+
+    mockFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await setUserSsoIdentity(7, "00u-new");
+    expect(lastCall()[0]).toBe("/api/v1/users/7/sso");
+    expect(lastCall()[1].method).toBe("PUT");
+    expect(JSON.parse(lastCall()[1].body as string)).toEqual({ subject: "00u-new" });
+
+    mockFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await deleteUserSsoIdentity(7);
+    expect(lastCall()[0]).toBe("/api/v1/users/7/sso");
+    expect(lastCall()[1].method).toBe("DELETE");
   });
 
   test("changeUserPassword PUTs the password body to the nested path", async () => {

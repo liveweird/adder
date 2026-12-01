@@ -391,7 +391,7 @@ options, not the user's decisions**, and can be changed on request. Detail and t
 
 ## Roadmap
 
-Each increment gets its own plan (architect) before implementation. **Current version: 1.45.0** (clearer account and administration views), on 1.44.0 (fewer duplicate reads when joining a public room), on 1.43.0 (fewer duplicate reads after approving room access), on 1.42.0 (fewer duplicate reads after changing a room role), on 1.41.0 (return to Rooms after leaving), on 1.40.0 (links to readable threads), on 1.39.0 (fewer duplicate reads after room membership changes), on 1.38.0 (fewer duplicate reads after merging threads), on 1.37.0 (faster refresh after deleting a thread), on 1.36.0 (one search box), on 1.35.0 (fewer duplicate reads after message deletion), on 1.34.0 (fewer duplicate reads after message edits), on 1.33.0 (fewer duplicate reads after chat updates), on 1.32.0 (optional two-instance deployment), on 1.31.0 (shared chat operation limits), on 1.30.0 (shared digest delivery intervals), on 1.29.0 (shared request limits), on 1.28.0 (shared email sign-in codes), on 1.27.0 (shared sign-in protection), on 1.26.0 (shared session refresh and logout), on 1.25.0 (shared live socket limits and presence), on 1.24.0 (durable live tickets), on 1.23.0 (faster reply refreshes), on 1.22.0 (live account updates), on 1.21.0 (notification retention and email pacing), on 1.20.0 (thread tags and message edit history), on 1.19.0 (thread workflow and conversation), on 1.18.0 (chat and notification controls), on 1.17.0 (grouped reply notifications), on 1.16.0 (search unread threads), on 1.15.0 (return to a quoting reply), on 1.14.0 (room membership notifications), on 1.13.0 (external links and previews), on 1.12.0 (room organizer), on 1.11.0 (search by status and hashtag), on 1.10.0 (find in thread), on 1.9.0 (structured search), on 1.8.0 (personal room groups), 1.7.0 (personal Home), 1.6.0 (room access), 1.5.0 (clearer room tabs), 1.4.1 (thread status actions and refreshed Strike logo) and 1.4.0 (clearer workspace). 1.3.0 added quotes. 1.2.0 (room view, tags, unread) is tagged `v1.2.0` at 6018f17 (2026-11-22). 1.1.0 (watching, group mentions, notice kinds) is tagged `v1.1.0` at ec9531e (2026-11-21). 1.0.0 (the checkup) shipped 2026-11-21.
+Each increment gets its own plan (architect) before implementation. **Current version: 1.46.0** (optional Okta sign-in), on 1.45.0 (clearer account and administration views), on 1.44.0 (fewer duplicate reads when joining a public room), on 1.43.0 (fewer duplicate reads after approving room access), on 1.42.0 (fewer duplicate reads after changing a room role), on 1.41.0 (return to Rooms after leaving), on 1.40.0 (links to readable threads), on 1.39.0 (fewer duplicate reads after room membership changes), on 1.38.0 (fewer duplicate reads after merging threads), on 1.37.0 (faster refresh after deleting a thread), on 1.36.0 (one search box), on 1.35.0 (fewer duplicate reads after message deletion), on 1.34.0 (fewer duplicate reads after message edits), on 1.33.0 (fewer duplicate reads after chat updates), on 1.32.0 (optional two-instance deployment), on 1.31.0 (shared chat operation limits), on 1.30.0 (shared digest delivery intervals), on 1.29.0 (shared request limits), on 1.28.0 (shared email sign-in codes), on 1.27.0 (shared sign-in protection), on 1.26.0 (shared session refresh and logout), on 1.25.0 (shared live socket limits and presence), on 1.24.0 (durable live tickets), on 1.23.0 (faster reply refreshes), on 1.22.0 (live account updates), on 1.21.0 (notification retention and email pacing), on 1.20.0 (thread tags and message edit history), on 1.19.0 (thread workflow and conversation), on 1.18.0 (chat and notification controls), on 1.17.0 (grouped reply notifications), on 1.16.0 (search unread threads), on 1.15.0 (return to a quoting reply), on 1.14.0 (room membership notifications), on 1.13.0 (external links and previews), on 1.12.0 (room organizer), on 1.11.0 (search by status and hashtag), on 1.10.0 (find in thread), on 1.9.0 (structured search), on 1.8.0 (personal room groups), 1.7.0 (personal Home), 1.6.0 (room access), 1.5.0 (clearer room tabs), 1.4.1 (thread status actions and refreshed Strike logo) and 1.4.0 (clearer workspace). 1.3.0 added quotes. 1.2.0 (room view, tags, unread) is tagged `v1.2.0` at 6018f17 (2026-11-22). 1.1.0 (watching, group mentions, notice kinds) is tagged `v1.1.0` at ec9531e (2026-11-21). 1.0.0 (the checkup) shipped 2026-11-21.
 
 | Ver | Scope |
 |---|---|
@@ -448,12 +448,17 @@ Each increment gets its own plan (architect) before implementation. **Current ve
 | **1.43.0 Fewer duplicate reads after approving room access** | The approver reuses fresh roster and request-queue reads for the matching membership event. The applicant receives access live. |
 | **1.44.0 Fewer duplicate reads when joining a public room** | An HTTP join refreshes membership while already-loaded pins, workflow and thread rows stay in place. |
 | **1.45.0 Clearer account and administration views** | Responsive account and registry pages, clearer supporting views and panels, and a more compact reply composer. |
+| **1.46.0 Optional Okta sign-in** | Administrators assign provider identities to existing accounts. Enabled deployments offer a secure OpenID Connect sign-in that resumes the user's original link. |
 
 ## Donors
 
 Adder's repository started as an exact copy (`git archive`) of Flow @ `4e43e480` (`~/Sources/flow`, Flow 1.57.1), trimmed in the shape Astrolabe's
 bootstrap (2026-10-31) set. Flow itself was copied from Covenant and trimmed; Lettuce and Toadie came in indirectly through it. **Port, don't
 reinvent**: when Adder needs a capability a sibling repo already has, port its implementation.
+
+Optional Okta sign-in ports Toadie's OpenID Connect flow and Lettuce's shared protocol storage.
+Adder administrators assign stable provider subjects to existing accounts. Password sign-in remains
+available and each account keeps its local roles and room memberships.
 
 - **Flow** (`~/Sources/flow`, the primary donor): the whole foundation — stack, API design, UI/UX, testing, gates, versioning, deployment, the
   telemetry panel. Ported in 0.5.0: `web/src/hooks/useLiveSearchParams.ts` (URL-held list state, with its test); Flow's `reportFilter.ts`/`useReportFilter.ts` (772 lines) are too heavy.
@@ -473,6 +478,13 @@ Left in Flow on purpose: `ingest/`, `fetch/`, `jira/`, `gitlab/`, `norm/`, `iden
 Greenfield (no sibling has it): WebSocket push, @mention parsing and autocomplete, reactions (one-emoji grapheme check included), pins, read markers, a per-user notification-preferences table outside Lettuce, Postgres full-text search (confirmed 2026-11-19: no sibling has a `tsvector`, a hashtag parser or server-side highlighting; every one stops at `containsNormalized`).
 
 ## Release history
+
+### v1.46.0 — optional Okta sign-in (2026-12-01)
+
+Adder adds an opt-in provider sign-in for existing accounts with an explicitly assigned issuer and
+subject. Account roles, room access, and password sign-in remain local to Adder. The OIDC browser
+handoff is short-lived, single-use, and shared across replicas. Setup and account policy are in
+[Sign in with Okta](../../README.md#sign-in-with-okta).
 
 ### v1.45.0 — clearer account and administration views (2026-11-27)
 

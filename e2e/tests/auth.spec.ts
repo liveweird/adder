@@ -30,7 +30,12 @@ test("signing out from a protected route starts the next login at home", async (
   const anonymousReads: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
-    if (request.method() === "GET" && path.startsWith("/api/v1/") && !request.headers().authorization) anonymousReads.push(path);
+    if (
+      request.method() === "GET" &&
+      path.startsWith("/api/v1/") &&
+      path !== "/api/v1/login/options" &&
+      !request.headers().authorization
+    ) anonymousReads.push(path);
   });
 
   try {

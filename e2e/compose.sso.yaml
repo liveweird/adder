@@ -1,0 +1,42 @@
+# Disposable SSO browser test stack. Run from the repository root with a distinct project name.
+# The IdP advertises a browser-facing authorize URL and in-network discovery, token and key URLs.
+services:
+  postgres:
+    container_name: adder-sso-e2e-postgres
+    ports: !override
+      - "127.0.0.1:15439:5432"
+  mailpit:
+    container_name: adder-sso-e2e-mailpit
+    ports: !override
+      - "127.0.0.1:18030:8025"
+  stub-idp:
+    image: node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+    command: ["node", "/stub/server.mjs"]
+    volumes:
+      - ./e2e/stub-idp:/stub:ro
+    environment:
+      STUB_IDP_CALLBACK: http://localhost:18087/api/v1/login/sso/callback
+      # Use a different site from the app so Chromium exercises the Lax callback cookie.
+      STUB_IDP_PUBLIC_URL: http://127.0.0.1:18090
+    ports:
+      - "127.0.0.1:18090:18090"
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:18090/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    container_name: adder-sso-e2e-app
+    depends_on:
+      stub-idp:
+        condition: service_healthy
+    environment:
+      SSO_ENABLED: "true"
+      SSO_LABEL: Okta
+      SSO_ISSUER: http://stub-idp:18090
+      SSO_CLIENT_ID: adder-e2e
+      SSO_CLIENT_SECRET: e2e-only-not-a-secret
+      SSO_REDIRECT_URI: http://localhost:18087/api/v1/login/sso/callback
+      MAIL_APP_URL: http://localhost:18087
+    ports: !override
+      - "127.0.0.1:18087:8087"

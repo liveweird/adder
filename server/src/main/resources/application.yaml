@@ -84,11 +84,20 @@ ktor:
       # chat routes (it reads `RoomService` for the subscribe check), before the catch-all like every feature module.
       - ch.nokillswit.live.LiveRoutesKt.configureLive
       - ch.nokillswit.auth.AuthRoutesKt.configureAuthRoutes
+      - ch.nokillswit.auth.sso.SsoRoutesKt.configureSso
       - ch.nokillswit.auth.PasswordResetRoutesKt.configurePasswordResetRoutes
       # The telemetry read API (ADMIN, `.claude/docs/observability.md` "Telemetry"): reads what the sampler wrote.
       - ch.nokillswit.telemetry.TelemetryRoutesKt.configureTelemetryRoutes
       # — catch-all router
       - ch.nokillswit.plugins.RoutingKt.configureRouting
+
+sso:
+  enabled: "$SSO_ENABLED:false"
+  issuer: "$SSO_ISSUER:"
+  clientId: "$SSO_CLIENT_ID:"
+  clientSecret: "$SSO_CLIENT_SECRET:"
+  redirectUri: "$SSO_REDIRECT_URI:"
+  label: "$SSO_LABEL:Okta"
 
 security:
   # Per-account login lockout (complements the per-IP rate limit): after `threshold`
@@ -112,6 +121,8 @@ security:
   # Set a number to pin it in either mode.
   rateLimit:
     loginPerMinute: "$LOGIN_RATE_LIMIT_PER_MINUTE:"
+    # One shared per-IP budget across OIDC start, callback and exchange (120/min production, 300/min development).
+    ssoPerMinute: "$SSO_RATE_LIMIT_PER_MINUTE:"
     # Blank keeps the default 30/min (both modes); a number pins it.
     refreshPerMinute: "$REFRESH_RATE_LIMIT_PER_MINUTE:"
     # Per-IP bucket on GET /api/v1/ready (the anonymous probe that takes a pooled DB connection per

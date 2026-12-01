@@ -47,10 +47,13 @@ Layered RBAC. Implemented in the `server/src/main/kotlin/authz/` package.
   credentials, clear a newer session, or retry an operation as the newer account. Logout clears
   local credentials immediately and revokes its captured token pair best-effort; when its access token has expired
   (`/logout` needs one) it renews the pair detached from the cleared session and revokes the NEW pair.
-- **The public surface** is exactly eight operations, each declaring `security: []` in the spec:
+- **The public surface** declares `security: []` on each operation:
   `POST /login`, `/login/mfa`, `/refresh`, `/password-reset`, `/password-reset/confirm`, the live WebSocket upgrade `GET /api/v1/live` (it authenticates in its first frame, `security.md` "The live socket") and the two probes
   `GET /api/v1/health` (liveness — the process answers) and `GET /api/v1/ready` (readiness — a
-  database round trip within a short budget, else `503`; `plugins/Health.kt`). Probes disclose
+  database round trip within a short budget, else `503`; `plugins/Health.kt`), plus the authentication discovery
+  `GET /api/v1/login/options` and the optional OIDC start, callback and exchange operations under `/api/v1/login/sso`.
+  The OIDC exchange issues credentials only for the eligible, explicitly assigned user and requires proof of the same browser attempt.
+  Probes disclose
   nothing but `{status: ok}`; everything else sits inside `authenticate {}` (`AnonymousAccessTest`
   sweeps it from the spec — the "401 sweep": every operation without a declared `security: []` is
   probed token-less, so a new route is covered the moment its spec entry lands).
@@ -79,6 +82,11 @@ Layered RBAC. Implemented in the `server/src/main/kotlin/authz/` package.
     administrator is a `ConflictException` (409)** — a state-shaped rule about what the system
     can afford to lose. Initial passwords are client-generated (the SPA) and stored only as
     bcrypt hashes; no response carries plaintext.
+  - `GET`, `PUT`, and `DELETE /api/v1/users/{id}/sso` are **ADMIN only**. All three guard before
+    decoding the id or body. Reads and removals are available while SSO is disabled. Assignments use
+    the configured issuer, require an active ordinary account without email MFA, and cannot take an
+    identity held by another account. These conflicts return typed `409` problems. Unknown and deleted
+    targets have the same `404`. Removing an already-absent assignment returns `404`.
   - `GET /api/v1/users/directory?q=&page=&pageSize=&sort=` → **any authenticated user, no guard** (so no 403; the 401 is `authenticate`'s): the
     member-picker lookup a room owner needs, since an OWNER is any user and `GET /users` is ADMIN-only. It is a deliberate, narrow exception to the
     "management surface is admin-gated" rule above, and it is NOT the ADMIN list opened up: a separate route (the literal `directory` segment wins

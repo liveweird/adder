@@ -125,7 +125,7 @@ backend and frontend — hand-maintained, not auto-generated from routes. Swagge
 - **`live.ts`**: `mintLiveTicket()` for the live socket (`POST /api/v1/live/tickets`); it goes through `authedFetch` but keeps the response headers, so a refusal is a `LiveMintError` (an `ApiError` with the `Retry-After`). The socket itself is `utils/liveClient.ts`, never a wrapper here (the ticket travels in the socket's FIRST frame, never in a URL). Details: `.claude/docs/web-internals.md` "The live channel".
 - **`utils/roomKeys.ts`**: the query-key prefixes of a room's data (`roomKeys.detail(id)`, `.threadList(id)`, `.messages(id, n)` …), spelled ONCE; every reader and refresh call builds its key from it, because the live channel invalidates by the same prefixes (a guard test fails a hand-spelled one).
 - **Session boundary** (`components/SessionBoundary.tsx` + `utils/sessionQueryCache.ts`): binds the root `QueryClient` to logical session identity — a different sign-in, sign-out or cross-tab change must synchronously remove caller-scoped query data before the next account renders, a token rotation within one identity must retain it, and late requests from the previous identity must not repopulate the new account's UI or cache. Keep this at the session boundary rather than clearing individual page keys. Mechanics: `.claude/docs/web-internals.md`.
-- **`auth.ts`**: login + the MFA exchange, self-service password reset, and logout (`logout()` is
+- **`auth.ts`**: login, MFA and OIDC handoff exchanges, self-service password reset, and logout (`logout()` is
   best-effort — local credentials are cleared immediately, before awaiting the revoke POST for the
   captured token pair; a delayed completion never clears a later login, and the function never
   throws).
@@ -135,6 +135,10 @@ backend and frontend — hand-maintained, not auto-generated from routes. Swagge
   hand-written fetch is intentional.
 
 Explicit sign-out opens `/login` without a saved return destination (a self password change signs out the same way, with its own notice: `flagSignedOut("passwordChanged")`); anonymous access to a protected link preserves its path. Reading the signed-out notice during render must be side-effect free (acknowledge it after the login page commits). Test logout navigation with the real route guards from a non-home page. Details: `.claude/docs/web-internals.md`.
+
+OIDC sign-in uses a top-level navigation and a same-origin return path kept for the tab. The callback
+clears the fragment before exchanging the handoff and observes the same logical-session guard as
+password login. Provider credentials belong to the server. Admin assignment lives in the user edit view.
 
 `openapi-typescript` is installed with `--legacy-peer-deps` because its declared peer is TS `^5`
 while the scaffold uses TS 6; the generated output is compatible. If you re-`npm install` from
