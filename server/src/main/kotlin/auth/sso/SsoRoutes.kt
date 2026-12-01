@@ -2,6 +2,7 @@ package ch.nokillswit.auth.sso
 
 import ch.nokillswit.audit.audit
 import ch.nokillswit.auth.authResponse
+import ch.nokillswit.authz.NotFoundException
 import ch.nokillswit.authz.UnauthorizedException
 import ch.nokillswit.infra.db.R2dbcDatabaseKey
 import ch.nokillswit.plugins.JwtConfigKey
@@ -52,6 +53,11 @@ fun Application.configureSso() {
     }
     if (config == null) {
         log.info("SSO login disabled (sso.enabled=false)")
+        routing {
+            get(SSO_START_PATH) { refuseDisabledSso() }
+            get(SSO_CALLBACK_PATH) { refuseDisabledSso() }
+            post(SSO_EXCHANGE_PATH) { refuseDisabledSso() }
+        }
         return
     }
 
@@ -135,3 +141,5 @@ fun Application.configureSso() {
         }
     }
 }
+
+private fun refuseDisabledSso(): Nothing = throw NotFoundException("Single sign-on is unavailable")

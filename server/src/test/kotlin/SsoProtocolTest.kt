@@ -8,6 +8,8 @@ import ch.nokillswit.auth.sso.SsoExchangeRequest
 import ch.nokillswit.auth.sso.SsoHttp
 import ch.nokillswit.auth.sso.SsoHttpKey
 import ch.nokillswit.auth.sso.SsoHttpResponse
+import ch.nokillswit.auth.sso.SsoHttpException
+import ch.nokillswit.auth.sso.SsoHttpFailure
 import ch.nokillswit.auth.sso.SsoStateCookie
 import ch.nokillswit.auth.sso.SsoStore
 import ch.nokillswit.infra.db.R2dbcDatabaseKey
@@ -100,14 +102,18 @@ class SsoProtocolTest {
     }
 
     @Test
-    fun `disabled SSO advertises no provider and registers no flow routes`() = testApplication {
+    fun `disabled SSO advertises no provider and refuses the sign-in flow`() = testApplication {
         usePostgresTestcontainer()
-        val options = jsonClient().get("/api/v1/login/options")
+        val http = jsonClient()
+        val options = http.get("/api/v1/login/options")
         assertEquals(HttpStatusCode.OK, options.status)
         assertNull(options.body<LoginOptionsResponse>().sso)
-        assertEquals(HttpStatusCode.NotFound, client.get("/api/v1/login/sso/start").status)
-        assertEquals(HttpStatusCode.NotFound, client.get("/api/v1/login/sso/callback?state=x").status)
-        assertEquals(HttpStatusCode.NotFound, client.post("/api/v1/login/sso/exchange").status)
+        assertEquals(HttpStatusCode.NotFound, http.get("/api/v1/login/sso/start").status)
+        assertEquals(HttpStatusCode.NotFound, http.get("/api/v1/login/sso/callback?state=x").status)
+        assertEquals(
+            HttpStatusCode.NotFound,
+            http.postJson("/api/v1/login/sso/exchange", SsoExchangeRequest("a".repeat(43))).status,
+        )
     }
 
     @Test
@@ -152,6 +158,11 @@ class SsoProtocolTest {
         provider.email = email
         val userId = TestUsers.seed(email, "pw-123456789", role = UserRole.USER)
         assertEquals(SsoAssignment.ASSIGNED, TestUsers.service.assignSsoIdentity(userId, TEST_ISSUER, TEST_SUBJECT))
+        provider.discoveryStatus = 503
+        val unavailable = http.get("/api/v1/login/sso/start")
+        assertEquals("/login#sso_error=failed", unavailable.headers[HttpHeaders.Location])
+        assertNull(unavailable.headers[HttpHeaders.SetCookie])
+        provider.discoveryStatus = 200
 
         suspend fun begin(mode: StubTokenMode): Pair<String, String> {
             val start = http.get("/api/v1/login/sso/start")
@@ -172,9 +183,24 @@ class SsoProtocolTest {
             return cookie to response
         }
 
-        val (successCookie, callback) = callback(StubTokenMode.VALID)
+        val (successCookie, successState) = begin(StubTokenMode.VALID)
+        val successUrl = "/api/v1/login/sso/callback?code=provider-code&state=$successState"
+        val callback = http.get(successUrl) { header(HttpHeaders.Cookie, successCookie) }
         assertEquals(HttpStatusCode.Found, callback.status)
         val handoff = assertNotNull(callback.headers[HttpHeaders.Location]).substringAfter("/login/sso#code=")
+        val replay = http.get(successUrl) { header(HttpHeaders.Cookie, successCookie) }
+        assertEquals("/login#sso_error=failed", replay.headers[HttpHeaders.Location])
+        assertNull(replay.headers[HttpHeaders.SetCookie])
+        val (foreignCookie, _) = begin(StubTokenMode.VALID)
+        assertEquals(HttpStatusCode.Unauthorized, http.post("/api/v1/login/sso/exchange") {
+            header(HttpHeaders.Cookie, foreignCookie)
+            contentType(ContentType.Application.Json)
+            setBody(SsoExchangeRequest(handoff))
+        }.status)
+        assertEquals(HttpStatusCode.BadRequest, http.post("/api/v1/login/sso/exchange") {
+            contentType(ContentType.Application.Json)
+            setBody(SsoExchangeRequest("invalid"))
+        }.status)
         val login = http.post("/api/v1/login/sso/exchange") {
             header(HttpHeaders.Cookie, successCookie)
             contentType(ContentType.Application.Json)
@@ -188,6 +214,10 @@ class SsoProtocolTest {
             StubTokenMode.WRONG_AUDIENCE to "/login#sso_error=failed",
             StubTokenMode.WRONG_NONCE to "/login#sso_error=failed",
             StubTokenMode.EMAIL_UNVERIFIED to "/login#sso_error=not_allowed",
+            StubTokenMode.TOKEN_REFUSED to "/login#sso_error=failed",
+            StubTokenMode.ID_TOKEN_MISSING to "/login#sso_error=failed",
+            StubTokenMode.TRANSPORT_FAILURE to "/login#sso_error=failed",
+            StubTokenMode.INTERNAL_FAILURE to "/login#sso_error=failed",
         ).forEach { (mode, expectedLocation) ->
             val (_, rejection) = callback(mode)
             assertEquals(HttpStatusCode.Found, rejection.status)
@@ -205,6 +235,22 @@ class SsoProtocolTest {
             }
             assertEquals(HttpStatusCode.Unauthorized, rejected.status)
         }
+        val (_, unlinked) = callback(StubTokenMode.VALID)
+        assertEquals("/login#sso_error=not_allowed", unlinked.headers[HttpHeaders.Location])
+
+        val (cancellationCookie, state) = begin(StubTokenMode.VALID)
+        for (query in listOf("state=wrong&code=provider-code", "state=$state")) {
+            val rejected = http.get("/api/v1/login/sso/callback?$query") {
+                header(HttpHeaders.Cookie, cancellationCookie)
+            }
+            assertEquals("/login#sso_error=failed", rejected.headers[HttpHeaders.Location])
+            assertNull(rejected.headers[HttpHeaders.SetCookie])
+        }
+        val cancelled = http.get("/api/v1/login/sso/callback?state=$state&error=access_denied") {
+            header(HttpHeaders.Cookie, cancellationCookie)
+        }
+        assertEquals("/login#sso_error=cancelled", cancelled.headers[HttpHeaders.Location])
+        assertTrue(assertNotNull(cancelled.headers[HttpHeaders.SetCookie]).contains("Max-Age=0"))
     }
 }
 
@@ -218,7 +264,10 @@ private const val TEST_ISSUER = "http://idp.test/oauth2/default"
 private const val TEST_CLIENT_ID = "adder-test"
 private const val TEST_SUBJECT = "00u-stable-subject"
 
-private enum class StubTokenMode { VALID, WRONG_ISSUER, WRONG_AUDIENCE, WRONG_NONCE, EMAIL_UNVERIFIED }
+private enum class StubTokenMode {
+    VALID, WRONG_ISSUER, WRONG_AUDIENCE, WRONG_NONCE, EMAIL_UNVERIFIED, TOKEN_REFUSED, ID_TOKEN_MISSING,
+    TRANSPORT_FAILURE, INTERNAL_FAILURE,
+}
 
 private class StubSsoProvider : SsoHttp {
     private val keyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
@@ -227,10 +276,11 @@ private class StubSsoProvider : SsoHttp {
     var nonce = ""
     var email = ""
     var mode = StubTokenMode.VALID
+    var discoveryStatus = 200
 
     override suspend fun getJson(url: String): SsoHttpResponse = when {
         url.endsWith("/.well-known/openid-configuration") -> SsoHttpResponse(
-            200,
+            discoveryStatus,
             """{
                 "issuer":"$TEST_ISSUER",
                 "authorization_endpoint":"$TEST_ISSUER/authorize",
@@ -258,6 +308,10 @@ private class StubSsoProvider : SsoHttp {
         check(url == "$TEST_ISSUER/token")
         check(fields["code"] == "provider-code")
         check(basicAuth.first == TEST_CLIENT_ID)
+        if (mode == StubTokenMode.TOKEN_REFUSED) return SsoHttpResponse(401, "{}")
+        if (mode == StubTokenMode.ID_TOKEN_MISSING) return SsoHttpResponse(200, "{}")
+        if (mode == StubTokenMode.TRANSPORT_FAILURE) throw SsoHttpException(SsoHttpFailure.UNAVAILABLE, "http", "idp.test")
+        if (mode == StubTokenMode.INTERNAL_FAILURE) error("unexpected provider failure")
         val now = Instant.now()
         val token = JWT.create()
             .withKeyId("test-key")

@@ -1,9 +1,9 @@
 package ch.nokillswit
 
 import ch.nokillswit.users.Feature
+import ch.nokillswit.users.SsoAssignment
 import ch.nokillswit.users.SsoIdentityResponse
 import ch.nokillswit.users.SsoIdentityUpdateRequest
-import ch.nokillswit.users.SsoAssignment
 import ch.nokillswit.users.UserRole
 import ch.nokillswit.plugins.ProblemDetail
 import io.ktor.client.call.body
@@ -39,6 +39,8 @@ class SsoIdentityTest {
         val userEmail = uniqueEmail("sso-api-user")
         val userId = TestUsers.seed(email = userEmail, password = "pw-123456789", role = UserRole.USER)
         val plain = authedClient(userEmail, "pw-123456789")
+        assertEquals(HttpStatusCode.Forbidden, plain.get("/api/v1/users/$userId/sso").status)
+        assertEquals(HttpStatusCode.Forbidden, plain.delete("/api/v1/users/$userId/sso").status)
 
         val anonymous = jsonClient().put("/api/v1/users/$userId/sso") {
             contentType(ContentType.Application.Json)
@@ -51,6 +53,10 @@ class SsoIdentityTest {
         }
         assertEquals(HttpStatusCode.Forbidden, forbidden.status)
 
+        assertEquals(
+            HttpStatusCode.NoContent,
+            admin.putJson("/api/v1/users/$userId/sso", SsoIdentityUpdateRequest("api-subject")).status,
+        )
         assertEquals(
             HttpStatusCode.NoContent,
             admin.putJson("/api/v1/users/$userId/sso", SsoIdentityUpdateRequest("api-subject")).status,
@@ -74,6 +80,52 @@ class SsoIdentityTest {
         assertEquals(HttpStatusCode.Conflict, disabled.status)
         assertEquals("urn:adder:problem:sso-disabled", disabled.body<ProblemDetail>().type)
         assertEquals(HttpStatusCode.NoContent, admin.delete("/api/v1/users/$userId/sso").status)
+    }
+
+    @Test
+    fun `the ADMIN API reports invalid missing ineligible and reserved identities precisely`() = testApplication {
+        configureApp(
+            "sso.enabled" to "true",
+            "sso.issuer" to issuer,
+            "sso.clientId" to "adder-test",
+            "sso.clientSecret" to "test-secret",
+            "sso.redirectUri" to "http://localhost/api/v1/login/sso/callback",
+        )
+        startApplication()
+        val adminEmail = uniqueEmail("sso-policy-admin")
+        val adminId = TestUsers.seed(adminEmail, "pw-123456789", role = UserRole.ADMIN)
+        val admin = authedClient(adminEmail, "pw-123456789")
+
+        assertEquals(HttpStatusCode.BadRequest, admin.get("/api/v1/users/not-an-id/sso").status)
+        assertEquals(HttpStatusCode.NotFound, admin.get("/api/v1/users/${UInt.MAX_VALUE}/sso").status)
+        assertEquals(
+            HttpStatusCode.BadRequest,
+            admin.putJson("/api/v1/users/${UInt.MAX_VALUE}/sso", SsoIdentityUpdateRequest("contains a space")).status,
+        )
+        assertEquals(
+            HttpStatusCode.NotFound,
+            admin.putJson("/api/v1/users/${UInt.MAX_VALUE}/sso", SsoIdentityUpdateRequest("missing-subject")).status,
+        )
+
+        val ineligible = admin.putJson(
+            "/api/v1/users/$adminId/sso",
+            SsoIdentityUpdateRequest("admin-subject"),
+        )
+        assertEquals(HttpStatusCode.Conflict, ineligible.status)
+        assertEquals("urn:adder:problem:sso-ineligible", ineligible.body<ProblemDetail>().type)
+
+        val first = TestUsers.seed(uniqueEmail("sso-reserved-first"), "pw-123456789", role = UserRole.USER)
+        val second = TestUsers.seed(uniqueEmail("sso-reserved-second"), "pw-123456789", role = UserRole.USER)
+        assertEquals(
+            HttpStatusCode.NoContent,
+            admin.putJson("/api/v1/users/$first/sso", SsoIdentityUpdateRequest("reserved-api-subject")).status,
+        )
+        val conflict = admin.putJson(
+            "/api/v1/users/$second/sso",
+            SsoIdentityUpdateRequest("reserved-api-subject"),
+        )
+        assertEquals(HttpStatusCode.Conflict, conflict.status)
+        assertEquals("urn:adder:problem:sso-identity-conflict", conflict.body<ProblemDetail>().type)
     }
 
     @Test
