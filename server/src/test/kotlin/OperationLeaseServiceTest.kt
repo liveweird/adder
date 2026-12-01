@@ -1,5 +1,6 @@
 package ch.nokillswit
 
+import ch.nokillswit.infra.db.OperationLease
 import ch.nokillswit.infra.db.OperationLeaseService
 import ch.nokillswit.infra.db.SharedOperation
 import io.ktor.server.testing.testApplication
@@ -54,18 +55,32 @@ class OperationLeaseServiceTest {
     fun `an expired crashed owner is replaced and its stale token cannot renew or release the successor`() = testApplication {
         usePostgresTestcontainer()
         val database = sharedDatabaseForTests()
-        val first = OperationLeaseService(database, ttlMillis = 40)
-        val second = OperationLeaseService(database, ttlMillis = 40)
+        val first = OperationLeaseService(database)
+        val second = OperationLeaseService(database)
         val user = TestUsers.seed(uniqueEmail("lease-takeover"), "password")
         val stale = assertNotNull(first.tryAcquire(SharedOperation.READ_ALL, user))
 
-        delay(60)
+        expire(stale)
         val current = assertNotNull(second.tryAcquire(SharedOperation.READ_ALL, user))
         assertNotEquals(stale.ownerId, current.ownerId)
         assertFalse(suspendTransaction(database) { first.renewInCurrentTransaction(stale) })
         first.releaseNonCancellable(stale)
         assertTrue(second.renew(current), "a stale exact-owner release cannot expire the successor")
         second.releaseNonCancellable(current)
+    }
+
+    /** Simulates the crashed owner's lease expiring without also putting its successor on a scheduler-sized TTL. */
+    private fun expire(lease: OperationLease) {
+        PostgresTestSupport.connect().use { connection ->
+            connection.prepareStatement(
+                "UPDATE operation_leases SET expires_at = 0 WHERE operation = ? AND user_id = ? AND owner_id = ?",
+            ).use { statement ->
+                statement.setString(1, lease.operation.storedName)
+                statement.setLong(2, lease.userId.toLong())
+                statement.setObject(3, lease.ownerId)
+                assertTrue(statement.executeUpdate() == 1, "the stale owner must still own its lease row")
+            }
+        }
     }
 
     @Test
