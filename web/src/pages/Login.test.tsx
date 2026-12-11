@@ -27,6 +27,8 @@ describe("Login", () => {
   });
 
   afterEach(() => {
+    // Provider-start tests must not redirect a later password-login test to their saved path.
+    sessionStorage.removeItem("adder.sso.returnTo");
     vi.unstubAllGlobals();
     // The signed-out banner flag is module-level state: a test that flags it without rendering the login page must not leak it.
     consumeSignedOut();
