@@ -201,6 +201,30 @@ Flow's batch-by-batch bump log (2026-09 .. 2026-11) is not carried over: Adder s
 integration-only clients, `infra/outbound`'s guarded HTTP client with them), and its own rounds are recorded below, newest first, as they happen. The v0.1.0 lockfiles and
 `gradle/verification-metadata.xml` were regenerated from an empty `GRADLE_USER_HOME` per `dependency-reproducibility.md`.
 
+**2026-12-11 dependency round.**
+
+- **Gradle.** The manual update for #85, #34 and #35 moves Gradle to 9.9.3, Kotlin to 2.5.0,
+  Ktor to 3.6.2, Flyway to 13.13.0, Logback to 1.6.8, pgJDBC to 42.7.15, Swagger Parser to
+  2.1.49 and the Jib buildscript's Plexus Utils constraint to 4.2.0. Reactor BOM 2026.0.0
+  selects Reactor Core 3.9.0, Reactor Netty 1.4.0 and Reactor Pool 1.3.0. The independent
+  Netty BOM aligns the runtime at 4.2.21.Final, one patch above Reactor Netty's baseline.
+  The Ktor patch includes fixes for its HTTP and WebSocket engines and moves Auth0 java-jwt to
+  4.6.2 and jwks-rsa to 0.24.2. The lockfile replaces the runtime datetime 0.8 compatibility
+  artifact with the 0.7.1 compatibility JVM artifact and the 0.6.2 multiplatform artifact.
+  Kotlin's [compatibility table](https://kotlinlang.org/docs/gradle-configure-project.html)
+  lists full support through Gradle 9.8.1 and permits newer Gradle versions with caveats.
+  The distribution archive and the existing wrapper JAR match [Gradle's published checksums](https://gradle.org/release-checksums/).
+  The lockfiles and pruned verification metadata resolve from a second empty Gradle home under
+  strict verification. The full server suite, Kover coverage gates and distribution build pass.
+- **Web and E2E.** PR #86 aligns Mantine at 9.9.1, Vitest and coverage at 5.1.2, and
+  Playwright at 1.66.0. Both lockfiles resolve patched cross-spawn and minimatch releases
+  and the web lockfile resolves patched ws. The web runtime and full E2E audits are clean.
+- **Toolchains and images.** PR #86 aligns Node 24.24.0 and Temurin 21.0.13.1+2 across the
+  build and CI and updates setup-node to 7.2.0 and Mailpit to 1.34.1. PostgreSQL 18.7 retains
+  the PostgreSQL 18 data directory. Review the [18.7 migration notes](https://www.postgresql.org/docs/18/release-18-7.html)
+  when upgrading a database with suspected GIN index corruption. The runtime upgrades the
+  Noble glibc packages to the version fixed by [USN-9730-1](https://ubuntu.com/security/notices/USN-9730-1) or newer.
+
 **2026-11-20: the first security-alert fixes** (Dependabot alerts #1-#6, right after alerts were enabled): `fast-uri` 3.1.8 -> 3.1.9 in `web/` (`npm update`, inside ajv's range), and `minimatch` 10.2.6 -> 11.0.9 under `@typescript-eslint/typescript-estree` and `eslint-plugin-sonarjs` in `web/` and `e2e/` through the parent-scoped overrides above; this clears the GHSA-g3hv-75wg-m249 note of 2026-11-19. `npm audit` reads 0 in both workspaces.
 
 **2026-11-19: i18next 26.7.1 -> 27.1.1 with react-i18next 17.1.12 -> 18.0.1** (replaces Dependabot #9 and #10; react-i18next 18 requires i18next 27, so they move together). The one break was typing: i18next 27 defaults `strictInterpolationChecks` to true, so a `t()` with variables needs its options object; the workflow validation messages pass `params ?? {}` (`ValidationError.tsx`, `workflowForm.ts` `validationText`). The other v27 defaults do not reach Adder: `fallbackLng` is already `en`, no locale value is empty (the `returnEmptyString` change), `escapeValue` is off (the `/` change), and there is no `Trans`, SSR or resource-store API use.

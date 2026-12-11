@@ -20,7 +20,7 @@ buildscript {
             classpath("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.23.0")
             classpath("org.apache.logging.log4j:log4j-api:2.26.1")
             classpath("org.apache.logging.log4j:log4j-core:2.26.1")
-            classpath("org.codehaus.plexus:plexus-utils:4.1.0")
+            classpath("org.codehaus.plexus:plexus-utils:4.2.0")
             // Jib's google-http-client/auth libraries pull Guava; HIGH CVE-2026-102554 is fixed in 33.7.2
             // (build-time only; the application's own floor is `libs.guava` below).
             classpath("com.google.guava:guava:33.8.0-jre")
@@ -73,7 +73,7 @@ application {
     //                          256 + 175 (the ~180 non-heap budget less its 5 of direct) + 48 = 479 MiB of 512 (33 MiB spare); at the
     //                          cap Netty/the JDK throws OutOfMemoryError "Direct buffer memory" into the one request or connection
     //                          that asked, a failed call instead of a dead pod. Raise it only with a measurement (and the container
-    //                          limit; JvmMemoryFlagsTest pins the sum). Checked: Netty 4.2.20's PlatformDependent.maxDirectMemory()
+    //                          limit; JvmMemoryFlagsTest pins the sum). Checked: Netty 4.2.21's PlatformDependent.maxDirectMemory()
     //                          is 256 MiB (the heap) without the flag and 48 MiB with it.
     //   Not set on purpose: -Xss. The default 1 MiB stack stays (CanonicalJsonTest pins the margin canonicalJson/toString
     //                          can store for a deeply nested payload).
