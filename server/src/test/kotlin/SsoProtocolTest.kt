@@ -4,6 +4,7 @@ import ch.nokillswit.auth.LoginResponse
 import ch.nokillswit.auth.sso.LoginOptionsResponse
 import ch.nokillswit.auth.sso.SsoConfig
 import ch.nokillswit.auth.sso.SsoConfigException
+import ch.nokillswit.auth.sso.SsoDiscovery
 import ch.nokillswit.auth.sso.SsoExchangeRequest
 import ch.nokillswit.auth.sso.SsoHttp
 import ch.nokillswit.auth.sso.SsoHttpKey
@@ -12,6 +13,7 @@ import ch.nokillswit.auth.sso.SsoHttpException
 import ch.nokillswit.auth.sso.SsoHttpFailure
 import ch.nokillswit.auth.sso.SsoStateCookie
 import ch.nokillswit.auth.sso.SsoStore
+import ch.nokillswit.auth.sso.SsoUpstreamException
 import ch.nokillswit.infra.db.R2dbcDatabaseKey
 import ch.nokillswit.infra.db.SEED_ADMIN_EMAIL
 import ch.nokillswit.users.SsoAssignment
@@ -42,6 +44,7 @@ import java.time.ZoneOffset
 import java.util.Base64
 import java.util.Date
 import java.util.UUID
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -84,6 +87,42 @@ class SsoProtocolTest {
         }
         assertFailsWith<SsoConfigException> {
             config("sso.issuer" to "http://tenant.example.test")
+        }
+    }
+
+    @Test
+    fun `discovery preserves an issuer trailing slash when building the metadata URL`() = runBlocking {
+        val issuer = "https://tenant.example.test/oauth2/default/"
+        val http = DiscoverySsoHttp(SsoHttpResponse(200, discoveryDocument(issuer)))
+
+        val endpoints = SsoDiscovery(
+            assertNotNull(config("sso.issuer" to issuer)),
+            http = { http },
+        ).endpoints()
+
+        assertEquals("$issuer.well-known/openid-configuration", http.requestedUrl)
+        assertEquals("${issuer}authorize", endpoints.authorizationEndpoint)
+    }
+
+    @Test
+    fun `discovery rejects non-string and unsafe provider endpoints`() = runBlocking {
+        val issuer = "https://tenant.example.test/oauth2/default"
+        listOf(
+            "42",
+            "\"https://[\"",
+            "\"/authorize\"",
+            "\"https://user@tenant.example.test/authorize\"",
+            "\"https://tenant.example.test/authorize#fragment\"",
+            "\"http://tenant.example.test/authorize\"",
+        ).forEach { authorizationEndpoint ->
+            val http = DiscoverySsoHttp(
+                SsoHttpResponse(200, discoveryDocument(issuer, authorizationEndpoint)),
+            )
+            val discovery = SsoDiscovery(assertNotNull(config()), http = { http })
+
+            assertFailsWith<SsoUpstreamException>(authorizationEndpoint) {
+                discovery.endpoints()
+            }
         }
     }
 
@@ -263,6 +302,31 @@ private class MutableClock(var millis: Long) : Clock() {
 private const val TEST_ISSUER = "http://idp.test/oauth2/default"
 private const val TEST_CLIENT_ID = "adder-test"
 private const val TEST_SUBJECT = "00u-stable-subject"
+
+private fun discoveryDocument(
+    issuer: String,
+    authorizationEndpoint: String = "\"${issuer}authorize\"",
+) = """{
+    "issuer":"$issuer",
+    "authorization_endpoint":$authorizationEndpoint,
+    "token_endpoint":"${issuer}token",
+    "jwks_uri":"${issuer}keys"
+}""".trimIndent()
+
+private class DiscoverySsoHttp(private val response: SsoHttpResponse) : SsoHttp {
+    var requestedUrl: String? = null
+
+    override suspend fun getJson(url: String): SsoHttpResponse {
+        requestedUrl = url
+        return response
+    }
+
+    override suspend fun postForm(
+        url: String,
+        fields: Map<String, String>,
+        basicAuth: Pair<String, String>,
+    ): SsoHttpResponse = error("Discovery does not submit forms")
+}
 
 private enum class StubTokenMode {
     VALID, WRONG_ISSUER, WRONG_AUDIENCE, WRONG_NONCE, EMAIL_UNVERIFIED, TOKEN_REFUSED, ID_TOKEN_MISSING,
