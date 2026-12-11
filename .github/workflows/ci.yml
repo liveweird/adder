@@ -80,9 +80,8 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          # The exact patch of mise.toml's pin (and the Dockerfile's eclipse-temurin tag), so CI compiles
-          # and tests on the JDK the repo was verified on; bump the three together.
-          java-version: 21.0.13
+          # Match the exact Temurin build in mise.toml and the Dockerfile.
+          java-version: '21.0.13.1+2'
           cache: gradle
       # The test Postgres image downloads while Gradle compiles instead of inside the first fork's container
       # start (the `postgres` fixture cost was 12-15 s per fork on CI against ~4 s with a cached image, measured in the donor project).
@@ -136,9 +135,8 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          # The exact patch of mise.toml's pin (and the Dockerfile's eclipse-temurin tag), so CI compiles
-          # and tests on the JDK the repo was verified on; bump the three together.
-          java-version: 21.0.13
+          # Match the exact Temurin build in mise.toml and the Dockerfile.
+          java-version: '21.0.13.1+2'
           cache: gradle
       # Behind the bounded retry (scripts/gradle-retry.sh), like the `server` job's resolve step.
       - run: scripts/gradle-retry.sh ./gradlew :verifySettingsPluginAudit --no-daemon
@@ -186,9 +184,9 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          # .nvmrc mirrors mise.toml's node pin (and the Dockerfile's node tag); bump them together.
+          # Keep this pin aligned with mise.toml, the Dockerfile, and the SSO test image.
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
@@ -255,9 +253,9 @@ jobs:
         working-directory: e2e
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          # .nvmrc mirrors mise.toml's node pin (and the Dockerfile's node tag); bump them together.
+          # Keep this pin aligned with mise.toml, the Dockerfile, and the SSO test image.
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: e2e/package-lock.json

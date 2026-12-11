@@ -23,7 +23,7 @@ they are **enabled**, the weekly version PRs stay as a signal, and Gradle bumps 
 An open security alert is triaged within the week: fixed, or dismissed on GitHub with a reason. Security fixes still need the normal
 checks; never auto-merge a breaking migration to clear an alert.
 
-**Transitive npm pins.** Prefer `npm update <pkg>` inside the existing ranges. Only when a parent's range excludes the first patched version, add an `overrides` entry scoped to that parent (never a blanket one: other parents still need their own major), with its rationale here. Current: `minimatch` `^11.0.9` under `@typescript-eslint/typescript-estree` and `eslint-plugin-sonarjs` in `web/` and `e2e/` (both ask `^10`, whose last release 10.2.6 is in the advisory range below 11.0.1; the named `minimatch`/`Minimatch` exports they use exist in 11). Drop the entries when those parents move to minimatch 11.
+**Transitive npm pins.** Prefer `npm update <pkg>` inside the existing ranges. Only when a parent's range excludes the first patched version, add an `overrides` entry scoped to that parent (never a blanket one: other parents still need their own major), with its rationale here. Current: `minimatch` `^11.0.12` under `@typescript-eslint/typescript-estree` and `eslint-plugin-sonarjs` in `web/` and `e2e/` (the `^10` ranges cannot select 11, and the previous 11.0.9 floor is affected by [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)). The named `minimatch`/`Minimatch` exports they use exist in 11. Drop the entries when those parents accept the patched version.
 
 Dependabot does not cover every declaration here. At each monthly maintenance pass, inspect the
 exact JDK pin in `mise.toml`, Ktor's imported catalog in `settings.gradle.kts`, and the runtime
@@ -40,6 +40,11 @@ tag/digest bump lands in ONE hand-assembled PR touching all three literals — c
 Dependabot's split PRs into it, re-deriving the digest per "Runtime and image verification" below. The
 Testcontainers literal is no longer a monthly manual inspection item: `PostgresImagePinTest`
 asserts it equals the compose and k8s `image:` values, so a partial bump fails the build.
+PostgreSQL 18.7 is the maintenance target for the December 2026 round. The PostgreSQL 19
+proposal (#75) requires a separately rehearsed data migration. The existing volume contains
+the 18 cluster in its major-specific data directory; a container recreation with 19 would
+initialize a new directory. See the [PostgreSQL 19 upgrade notes](https://www.postgresql.org/docs/19/release-19.html)
+and the search-vector recompute runbook in [persistence.md](persistence.md).
 
 ## Compatibility boundaries
 
@@ -128,8 +133,8 @@ ships. Dependabot covers none of the pins in the first three rows — bump them 
 
 | Pin / gate | Where | Bump rule |
 |---|---|---|
-| JDK `21.0.13` (`actions/setup-java` `java-version`, both Gradle jobs) | `ci.yml` | the exact patch of `mise.toml`'s `java` (`temurin-21.0.13+9.0.LTS`) and the Dockerfile's `eclipse-temurin:21.0.13_9-jdk-noble` / `-jre-noble` tags — one PR moves all three. A Temurin respin (e.g. `21.0.12.1+1`) is `temurin-21.0.12+101.0.LTS` in mise (Adoptium folds the respin into the build number); `setup-java` resolves the patch to its newest respin, so `ci.yml` names the patch only, while the Dockerfile tag names the respin. `node scripts/check-toolchain-pins.mjs` (an `e2e-static` step) fails the build with one line per mismatch if the JDK or node pins diverge |
-| Node `24.22.3` (`node-version-file: .nvmrc`, web/e2e-static/e2e jobs) | `.nvmrc` | mirrors `mise.toml`'s `node` and the Dockerfile's `node:24.22.3-alpine` (guarded by the same script); `.nvmrc` holds the bare version, no `v` |
+| JDK `21.0.13.1+2` (`actions/setup-java` `java-version`, both Gradle jobs) | `ci.yml` | Match the exact build in `mise.toml` (`temurin-21.0.13.1+2.0.LTS`) and the Dockerfile's JDK and JRE tags (`21.0.13.1_2`). Mise lists some older respins with the respin folded into the build number, such as `temurin-21.0.12+101.0.LTS` for `21.0.12.1+1`. The `e2e-static` toolchain check accepts both mise forms and compares the CI and Docker pins with the full version. |
+| Node `24.24.0` (`node-version-file: .nvmrc`, web/e2e-static/e2e jobs) | `.nvmrc` | Match `mise.toml` and both `node:24.24.0-alpine` tags in the Dockerfile and `e2e/compose.sso.yaml`. The `e2e-static` toolchain check compares all four pins. |
 | Gradle `distributionSha256Sum` | `gradle/wrapper/gradle-wrapper.properties` | the wrapper validates the downloaded distribution against it (CI, local, and the Docker build's `./gradlew --version`). On a Gradle bump take the value from `https://services.gradle.org/distributions/gradle-<version>-bin.zip.sha256` (the `bin` type the URL uses), confirm it against a `shasum -a 256` of the downloaded zip, and change URL and checksum in the same commit |
 | `npm audit --omit=dev --audit-level=high` | `ci.yml` `web` | runtime dependencies only (a dev-tool advisory never reaches the bundle). The LAST step of the job, so an overnight advisory cannot hide the real gate results |
 | `npm audit --audit-level=high` | `ci.yml` `e2e-static` | every e2e dependency is a dev tool, so the whole tree. Also the last step |
