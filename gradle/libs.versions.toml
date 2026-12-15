@@ -17,7 +17,7 @@ detekt = "1.23.8"
 # 1.6.0 (2026-10-24): R2DBC DAO + bug fixes, no breaking changes listed, no transitive moves; full suite passed twice.
 # 1.6.1 (2026-11): patch round (deps-2026-11), no API change used here; full suite passed.
 exposed = "1.6.1"
-flyway = "13.13.0"
+flyway = "13.14.0"
 kotlin = "2.5.0"
 kover = "0.9.11"
 logback = "1.6.8"
@@ -29,9 +29,9 @@ opentelemetry = "1.68.0"
 # EVERY io.netty module to one version, Ktor's included. Keep the two in step (reactor-netty is
 # versioned by the `reactor-bom` line below; read its Netty version off reactor-netty's published
 # pom); `:server:checkDependencyAlignment` fails on drift. reactor-netty 1.4.0 (reactor-bom 2026.0.0,
-# read off its published pom 2026-12-11) is built on 4.2.20, so 4.2.21 sits one patch above it
-# inside the one 4.2 line — the BOM-wide pin is the intended one-version classpath.
-netty = "4.2.21.Final"
+# read off its published pom 2026-12-11) is built on 4.2.20, so the 4.2.22 BOM keeps every module
+# on the same 4.2 line.
+netty = "4.2.22.Final"
 # The SDK line and the instrumentation line MUST pair (instrumentation BOM 2.34.x -> SDK 1.68.0 —
 # read the SDK version off the instrumentation BOM's pom before bumping either). The alpha BOM
 # imported in core pins every io.opentelemetry artifact, incubator/alpha ones included, to that

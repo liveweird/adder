@@ -66,9 +66,11 @@ class SsoVerificationTest {
         val verified = rig.verifier.verify(rig.token(email = "Ada@Example.TEST"), NONCE)
         assertEquals("subject-1", verified.subject)
         assertEquals("ada@example.test", verified.email)
+        assertEquals("subject-1", rig.verifier.verify(rig.token(azp = CLIENT_ID), NONCE).subject)
 
         assertInvalid(rig) { "x".repeat(8_193) }
         assertInvalid(rig) { "not-a-jwt" }
+        assertInvalid(rig) { rig.token(kid = null) }
         assertInvalid(rig) { rig.token(kid = "") }
         assertInvalid(rig) { rig.token(algorithm = Algorithm.HMAC256("test-secret")) }
         assertInvalid(rig) { rig.token(audiences = arrayOf(CLIENT_ID, "another-client")) }
@@ -88,11 +90,13 @@ class SsoVerificationTest {
 
     @Test
     fun `JWKS parsing ignores unusable keys and keeps the first duplicate kid`() = runBlocking {
-        val modulus = encoded((rsaKey().public as RSAPublicKey).modulus)
+        val poisonedKeyPair = rsaKey()
+        val modulus = encoded((poisonedKeyPair.public as RSAPublicKey).modulus)
         val poisoned = mapOf(
             "key-ec" to "{\"kid\":\"key-ec\",\"kty\":\"EC\",\"n\":\"x\",\"e\":\"x\"}",
             "key-enc" to "{\"kid\":\"key-enc\",\"kty\":\"RSA\",\"use\":\"enc\",\"n\":\"x\",\"e\":\"x\"}",
             "key-missing" to "{\"kid\":\"key-missing\",\"kty\":\"RSA\"}",
+            "key-no-exponent" to "{\"kid\":\"key-no-exponent\",\"kty\":\"RSA\",\"n\":\"$modulus\"}",
             "key-b64" to "{\"kid\":\"key-b64\",\"kty\":\"RSA\",\"n\":\"%%%\",\"e\":\"AQAB\"}",
             "key-small" to "{\"kid\":\"key-small\",\"kty\":\"RSA\",\"n\":\"AQ\",\"e\":\"AQAB\"}",
             "key-spec" to "{\"kid\":\"key-spec\",\"kty\":\"RSA\",\"n\":\"$modulus\",\"e\":\"\"}",
@@ -102,7 +106,9 @@ class SsoVerificationTest {
             "{}",
         )
         val unusable = Rig(jwks = "{\"keys\":[${(ignored + poisoned.values).joinToString()}]}")
-        poisoned.keys.forEach { kid -> assertInvalid(unusable) { unusable.token(kid = kid) } }
+        poisoned.keys.forEach { kid ->
+            assertInvalid(unusable) { unusable.token(keyPair = poisonedKeyPair, kid = kid) }
+        }
 
         val rig = Rig()
         rig.http.jwks = "{\"keys\":[${rig.jwk()},${poisoned.getValue("key-ec").replace("key-ec", KEY_ID)}]}"
@@ -174,7 +180,7 @@ class SsoVerificationTest {
 
         fun token(
             keyPair: KeyPair = this.keyPair,
-            kid: String = KEY_ID,
+            kid: String? = KEY_ID,
             algorithm: Algorithm = Algorithm.RSA256(keyPair.public as RSAPublicKey, keyPair.private as RSAPrivateKey),
             audiences: Array<String> = arrayOf(CLIENT_ID),
             subject: String? = "subject-1",
@@ -183,8 +189,9 @@ class SsoVerificationTest {
             nonce: String? = NONCE,
             azp: String? = null,
         ): String {
-            val builder = JWT.create().withKeyId(kid).withIssuer(config.issuer).withAudience(*audiences)
+            val builder = JWT.create().withIssuer(config.issuer).withAudience(*audiences)
                 .withIssuedAt(Date.from(NOW.minusSeconds(1))).withExpiresAt(Date.from(NOW.plusSeconds(3_600)))
+            kid?.let(builder::withKeyId)
             subject?.let(builder::withSubject)
             email?.let { builder.withClaim("email", it) }
             emailVerified?.let { builder.withClaim("email_verified", it) }

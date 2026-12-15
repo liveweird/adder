@@ -40,8 +40,8 @@ tag/digest bump lands in ONE hand-assembled PR touching all three literals — c
 Dependabot's split PRs into it, re-deriving the digest per "Runtime and image verification" below. The
 Testcontainers literal is no longer a monthly manual inspection item: `PostgresImagePinTest`
 asserts it equals the compose and k8s `image:` values, so a partial bump fails the build.
-PostgreSQL 18.7 is the maintenance target for the December 2026 round. The PostgreSQL 19
-proposal (#75) requires a separately rehearsed data migration. The existing volume contains
+PostgreSQL 18.7 is the maintenance target for the December 2026 rounds. The PostgreSQL 19
+proposals (#75 and #90) require a separately rehearsed data migration. The existing volume contains
 the 18 cluster in its major-specific data directory; a container recreation with 19 would
 initialize a new directory. See the [PostgreSQL 19 upgrade notes](https://www.postgresql.org/docs/19/release-19.html)
 and the search-vector recompute runbook in [persistence.md](persistence.md).
@@ -200,6 +200,26 @@ Gradle locks and artifact checksums for the new module graph and validated them 
 Flow's batch-by-batch bump log (2026-09 .. 2026-11) is not carried over: Adder starts from the dependency set Flow 1.57.1 resolved at `4e43e480` (minus WireMock and the
 integration-only clients, `infra/outbound`'s guarded HTTP client with them), and its own rounds are recorded below, newest first, as they happen. The v0.1.0 lockfiles and
 `gradle/verification-metadata.xml` were regenerated from an empty `GRADLE_USER_HOME` per `dependency-reproducibility.md`.
+
+**2026-12-15 dependency round.**
+
+- **Gradle.** Netty 4.2.22.Final, Flyway 13.14.0, Gradle 9.9.4 and Plexus Utils 4.3.0
+  replace #88 and #94. The Netty and Gradle updates include upstream security fixes.
+  The Gradle distribution and wrapper JAR match the published checksums. See the
+  [Netty release notes](https://netty.io/news/2026/12/07/4-2-22-Final.html) and
+  [Gradle release notes](https://docs.gradle.org/9.9.4/release-notes.html).
+  Verification metadata also records 15 POM or module files consulted during resolution
+  for Error Prone 2.49.0, Reactor Core 3.5.20, Reactor Pool 1.0.8, JNA 5.9.0, kotlinx-io 0.6.0,
+  Reactive Streams 1.0.3 and SLF4J 2.0.9 and 2.0.19. Flyway still imports the Netty 4.2.21.Final
+  BOM POM during resolution, so verification retains its existing checksum.
+- **OpenTelemetry.** SDK 1.69.0 (#93) is deferred until the instrumentation BOM imports
+  the matching SDK BOMs. The published instrumentation 2.34.0-alpha uses SDK 1.68.0.
+- **Web and images.** Inter 5.3.2 replaces #92. Mailpit 1.35.1 supersedes #91's 1.35.0 proposal
+  and includes the fix for [GHSA-9m8h-fcwh-x67p](https://github.com/axllent/mailpit/security/advisories/GHSA-9m8h-fcwh-x67p).
+  The Inter package integrity matches the npm registry and the Mailpit digest matches the
+  publisher's multi-platform index.
+- **Database.** The Kubernetes-only PostgreSQL 19 bump in #90 is tracked with the data migration
+  in [BACKLOG.md](../../BACKLOG.md). All three database image pins remain on 18.7.
 
 **2026-12-11 dependency round.**
 
