@@ -276,15 +276,19 @@ class AccountThrottlePostgresTest {
     @Test
     fun `reset cooldown and capacity are shared and use a separate digest domain`() = withIsolatedStore {
         val email = "reset-${UUID.randomUUID()}@test"
-        val first = PostgresPasswordResetThrottle(database, secret, 120, 1)
-        val second = PostgresPasswordResetThrottle(database, secret, 120, 1)
+        val first = PostgresPasswordResetThrottle(database, secret, 60_000, 1)
+        val second = PostgresPasswordResetThrottle(database, secret, 60_000, 1)
         assertEquals(PasswordResetThrottle.AcquireResult.ACQUIRED, first.tryAcquire(email))
         assertEquals(PasswordResetThrottle.AcquireResult.COOLDOWN, second.tryAcquire(email.uppercase()))
         assertEquals(
             PasswordResetThrottle.AcquireResult.CAPACITY_EXCEEDED,
             second.tryAcquire("other-${UUID.randomUUID()}@test"),
         )
-        delay(150)
+        connect().use { connection ->
+            connection.createStatement().use { statement ->
+                assertEquals(1, statement.executeUpdate("UPDATE password_reset_cooldowns SET expires_at = 0"))
+            }
+        }
         assertEquals(PasswordResetThrottle.AcquireResult.ACQUIRED, second.tryAcquire(email))
 
         assertFalse(
