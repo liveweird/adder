@@ -31,6 +31,10 @@ import { useTabTitleCount } from "./hooks/useTabTitleCount";
 import { useAddressedNotifications, useUnseenNotifications } from "./hooks/useUnseenNotifications";
 import { isBoolean, useStoredState } from "./hooks/useStoredState";
 import { setTelemetryPanelOpen, useTelemetryPanelOpen } from "./hooks/useTelemetryPanel";
+import { tutorialSections } from "./tutorials/definitions";
+import TutorialButton from "./tutorials/TutorialButton";
+import TutorialOverlay from "./tutorials/TutorialOverlay";
+import { useTutorials } from "./tutorials/useTutorials";
 import classes from "./theme.module.css";
 
 // The ADMIN telemetry panel: a lazy chunk a non-admin never downloads (it is only mounted for an ADMIN with the panel open).
@@ -113,6 +117,8 @@ function Shell() {
   // of always-present leaves, admin-only ones filtered per session (the routes are guarded
   // too), an empty section disappearing with them.
   const sections = visibleSections(admin);
+  const guides = tutorialSections(sections);
+  const tutorial = useTutorials(guides);
   // The caller's rooms (the rail under "All rooms"): the toggle for the archived ones is device-level, like the other view settings.
   const [showArchived, setShowArchived] = useStoredState("rooms.rail.showArchived", false, isBoolean);
   const railRooms = useRailRooms(showArchived);
@@ -136,102 +142,106 @@ function Shell() {
   const navigation = { sections, activeTo, railRooms, organization, mentions, showArchived, onShowArchivedChange: setShowArchived };
 
   return (
-    <AppShell
-      header={{ height: 48 }}
-      navbar={{ width: { base: 240, sm: rail ? 64 : 240 }, breakpoint: "sm", collapsed: { mobile: true } }}
-      // 420 px beside the page from `lg` up (the content gives way: at 1200 px the 240 px navbar and the panel still leave ~540 px);
-      // below it the panel covers the page edge to edge, since a pushed 420 px next to the navbar would leave a sliver.
-      aside={{ width: 420, breakpoint: "lg", collapsed: { desktop: !showPanel, mobile: !showPanel } }}
-      padding="md"
-    >
-      <AppShell.Header>
-        <a href="#main-content" className="skip-link">
-          {t("appShell.skipToContent")}
-        </a>
-        <div className={classes.appbar} data-rail={rail || undefined}>
-          <Group className={classes.brandGroup} gap={6} wrap="nowrap">
-            <Burger
-              opened={navDrawerOpen}
-              onClick={openNavigation}
-              hiddenFrom="sm"
-              size="sm"
-              aria-label={t("appShell.toggleMobileNav")}
-              aria-expanded={navDrawerOpen}
-              aria-controls={navDrawerOpen ? drawerId : undefined}
-              aria-haspopup="dialog"
-            />
-            <Tooltip label={t("appShell.toggleNav")} position="bottom-start" withinPortal>
-              <ActionIcon
-                visibleFrom="sm"
-                size="lg"
-                onClick={() => setNavCollapsed(!navCollapsed)}
-                aria-label={t("appShell.toggleNav")}
-                aria-expanded={!navCollapsed}
-                aria-controls={navId}
-                data-expanded={!navCollapsed || undefined}
-              >
-                {navCollapsed ? <IconLayoutSidebarLeftExpand size={18} /> : <IconLayoutSidebarLeftCollapse size={18} />}
-              </ActionIcon>
-            </Tooltip>
-            <RouterLink className={classes.brandLink} to={homePath}>
-              <BrandLogo />
-              <Text span fw={650} size="md" className={classes.brandText}>{t("appShell.brand")}</Text>
-            </RouterLink>
-          </Group>
-          <div className={classes.headerSearch}>
-            <CommandPalette shortcutEnabled={!navDrawerOpen} />
-          </div>
-          <Group className={classes.headerActions} gap={6} wrap="nowrap">
-            <LiveStatus status={liveStatus} />
-            <NotificationsButton />
-            <UserMenu />
-          </Group>
-        </div>
-      </AppShell.Header>
-
-      <AppShell.Navbar id={navId} component="div" visibleFrom="sm" p={8}>
-        <WorkspaceNav {...navigation} rail={rail} />
-      </AppShell.Navbar>
-
-      <Drawer
-        attributes={{ content: { id: drawerId } }}
-        opened={navDrawerOpen}
-        onClose={close}
-        size="min(20rem, 88vw)"
-        title={t("appShell.navigation")}
-        returnFocus={returnNavFocus && !desktop}
-        closeButtonProps={{ "aria-label": t("common.action.close") }}
-        classNames={{ content: classes.navDrawer, body: classes.navDrawerBody, title: classes.navDrawerTitle }}
+    <>
+      <AppShell
+        inert={tutorial.open}
+        header={{ height: 48 }}
+        navbar={{ width: { base: 240, sm: rail ? 64 : 240 }, breakpoint: "sm", collapsed: { mobile: true } }}
+        // 420 px beside the page from `lg` up (the content gives way: at 1200 px the 240 px navbar and the panel still leave ~540 px);
+        // below it the panel covers the page edge to edge, since a pushed 420 px next to the navbar would leave a sliver.
+        aside={{ width: 420, breakpoint: "lg", collapsed: { desktop: !showPanel, mobile: !showPanel } }}
+        padding="md"
       >
-        <WorkspaceNav {...navigation} onNavigate={(to) => { if (to === `${pathname}${search}${hash}`) close(); }} />
-      </Drawer>
+        <AppShell.Header>
+          <a href="#main-content" className="skip-link">
+            {t("appShell.skipToContent")}
+          </a>
+          <div className={classes.appbar}>
+            <Group className={classes.brandGroup} gap={6} wrap="nowrap">
+              <Burger
+                opened={navDrawerOpen}
+                onClick={openNavigation}
+                hiddenFrom="sm"
+                data-tour="navigation"
+                size="sm"
+                aria-label={t("appShell.toggleMobileNav")}
+                aria-expanded={navDrawerOpen}
+                aria-controls={navDrawerOpen ? drawerId : undefined}
+                aria-haspopup="dialog"
+              />
+              <Tooltip label={t("appShell.toggleNav")} position="bottom-start" withinPortal>
+                <ActionIcon
+                  visibleFrom="sm"
+                  size="lg"
+                  onClick={() => setNavCollapsed(!navCollapsed)}
+                  aria-label={t("appShell.toggleNav")}
+                  aria-expanded={!navCollapsed}
+                  aria-controls={navId}
+                  data-expanded={!navCollapsed || undefined}
+                >
+                  {navCollapsed ? <IconLayoutSidebarLeftExpand size={18} /> : <IconLayoutSidebarLeftCollapse size={18} />}
+                </ActionIcon>
+              </Tooltip>
+              <RouterLink className={classes.brandLink} to={homePath} aria-label={t("appShell.brand")}>
+                <BrandLogo />
+                <Text span fw={650} size="md" className={classes.brandText}>{t("appShell.brand")}</Text>
+              </RouterLink>
+            </Group>
+            <Group className={classes.headerActions} gap="xs" wrap="nowrap">
+              <LiveStatus status={liveStatus} />
+              <TutorialButton current={tutorial.current} onOpen={tutorial.openCurrent} />
+              <CommandPalette shortcutEnabled={!navDrawerOpen && !tutorial.open} />
+              <NotificationsButton />
+              <UserMenu onTutorials={tutorial.openLibrary} />
+            </Group>
+          </div>
+        </AppShell.Header>
 
-      <AppShell.Main id="main-content" tabIndex={-1}>
-        {/* A page crash stays inside the main area — header/nav keep working, and navigating
-            clears the failure (see components/ErrorBoundary.tsx). The inner
-            Suspense keeps the shell mounted while a lazy page chunk loads. */}
-        <KnownNamesContext.Provider value={knownNames}>
-          <ThreadDraftsProvider>
-            <RouteErrorBoundary>
-              <Suspense fallback={<RouteFallback />}>
-                <Outlet />
+        <AppShell.Navbar id={navId} component="div" visibleFrom="sm" p={8} data-tour="navigation">
+          <WorkspaceNav {...navigation} rail={rail} />
+        </AppShell.Navbar>
+
+        <Drawer
+          attributes={{ content: { id: drawerId } }}
+          opened={navDrawerOpen}
+          onClose={close}
+          size="min(20rem, 88vw)"
+          title={t("appShell.navigation")}
+          returnFocus={returnNavFocus && !desktop}
+          closeButtonProps={{ "aria-label": t("common.action.close") }}
+          classNames={{ content: classes.navDrawer, body: classes.navDrawerBody, title: classes.navDrawerTitle }}
+        >
+          <WorkspaceNav {...navigation} onNavigate={(to) => { if (to === `${pathname}${search}${hash}`) close(); }} />
+        </Drawer>
+
+        <AppShell.Main id="main-content" tabIndex={-1}>
+          {/* A page crash stays inside the main area — header/nav keep working, and navigating
+              clears the failure (see components/ErrorBoundary.tsx). The inner
+              Suspense keeps the shell mounted while a lazy page chunk loads. */}
+          <KnownNamesContext.Provider value={knownNames}>
+            <ThreadDraftsProvider>
+              <RouteErrorBoundary>
+                <Suspense fallback={<RouteFallback />}>
+                  <Outlet />
+                </Suspense>
+              </RouteErrorBoundary>
+            </ThreadDraftsProvider>
+          </KnownNamesContext.Provider>
+        </AppShell.Main>
+
+        {showPanel && (
+          <AppShell.Aside aria-label={t("telemetry.title")}>
+            {/* Outside every route boundary: its own, with a way to close it (the open flag survives a reload). */}
+            <ErrorBoundary fallback={<TelemetryPanelCrash onClose={closePanel} />}>
+              <Suspense fallback={<LoadingBlock />}>
+                <TelemetryPanel onClose={closePanel} />
               </Suspense>
-            </RouteErrorBoundary>
-          </ThreadDraftsProvider>
-        </KnownNamesContext.Provider>
-      </AppShell.Main>
-
-      {showPanel && (
-        <AppShell.Aside aria-label={t("telemetry.title")}>
-          {/* Outside every route boundary: its own, with a way to close it (the open flag survives a reload). */}
-          <ErrorBoundary fallback={<TelemetryPanelCrash onClose={closePanel} />}>
-            <Suspense fallback={<LoadingBlock />}>
-              <TelemetryPanel onClose={closePanel} />
-            </Suspense>
-          </ErrorBoundary>
-        </AppShell.Aside>
-      )}
-    </AppShell>
+            </ErrorBoundary>
+          </AppShell.Aside>
+        )}
+      </AppShell>
+      <TutorialOverlay sections={guides} tutorial={tutorial} />
+    </>
   );
 }
 

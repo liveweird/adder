@@ -7,6 +7,12 @@ Adder is **a chat tool crossed with an issue tracker** (rooms and threads, each 
 
 ## What's here today
 
+### Guided tutorials (1.47.0)
+
+Select the question mark to the left of Search for a walkthrough of the current page. Open
+**Account menu → Tutorials** to browse the guides by sidebar section or take the quick app tour.
+The guides are available in English and Polish, with diagrams for room access, search and workflows.
+
 ### Optional Okta sign-in (1.46.0)
 
 Organizations can enable OpenID Connect sign-in with Okta. An administrator links the provider

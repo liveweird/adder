@@ -1,7 +1,7 @@
 import { type ReactNode } from "react";
 import { ActionIcon, Anchor, Group, Stack, Text, Title, Tooltip } from "@mantine/core";
 import { IconArrowLeft } from "@tabler/icons-react";
-import { Link as RouterLink } from "react-router-dom";
+import { Link as RouterLink, useLocation } from "react-router-dom";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 
 /**
@@ -35,6 +35,8 @@ export default function PageHeader({
   compact?: boolean;
 }) {
   useDocumentTitle(documentTitle ?? title);
+  const { pathname } = useLocation();
+  const tourAnchor = { "data-tour": "page-heading", "data-tour-path": pathname };
   if (compact) {
     return (
       <Group gap="sm" align="center" wrap="wrap">
@@ -45,7 +47,7 @@ export default function PageHeader({
             </ActionIcon>
           </Tooltip>
         )}
-        <Title order={2} size="h4" miw={0} style={{ overflowWrap: "anywhere" }}>
+        <Title order={2} size="h4" miw={0} style={{ overflowWrap: "anywhere" }} {...tourAnchor}>
           {title}
         </Title>
         {description && (
@@ -74,7 +76,7 @@ export default function PageHeader({
               </Group>
             </Anchor>
           )}
-          <Title order={2}>{title}</Title>
+          <Title order={2} {...tourAnchor}>{title}</Title>
           {description && (
             <Text c="dimmed" size="sm">
               {description}

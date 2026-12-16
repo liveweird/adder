@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useNavigate, Link as RouterLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
@@ -13,7 +14,7 @@ import {
   useMantineColorScheme,
   VisuallyHidden,
 } from "@mantine/core";
-import { IconActivity, IconBellCog, IconCheck, IconChevronDown, IconHistory, IconKey, IconLogout } from "@tabler/icons-react";
+import { IconActivity, IconBellCog, IconCheck, IconChevronDown, IconHelpCircle, IconHistory, IconKey, IconLogout } from "@tabler/icons-react";
 import { logout } from "../api/auth";
 import { getUserId } from "../api/session";
 import { getUser, setUserLanguage } from "../api/users";
@@ -21,7 +22,9 @@ import { flagSignedOut, useAdmin } from "../auth";
 import { asSupportedLanguage, NATIVE_LANGUAGE_NAMES, SUPPORTED_LANGUAGES } from "../i18n";
 import { useChangelogUnseen } from "../hooks/useChangelogSeen";
 import { setTelemetryPanelOpen, useTelemetryPanelOpen } from "../hooks/useTelemetryPanel";
+import { CHANGELOG_NAV } from "../utils/navigation";
 import UnreadCue, { UnreadAnchor } from "./UnreadCue";
+import classes from "../theme.module.css";
 
 const IDENTITY_STALE_MS = 5 * 60_000;
 
@@ -50,7 +53,7 @@ function initials(name: string): string {
  * carries a text badge instead of a second title — two titled nodes would trip strict-mode
  * locators while the menu is open.
  */
-export default function UserMenu() {
+export default function UserMenu({ onTutorials }: { onTutorials?: (trigger: HTMLButtonElement | null) => void }) {
   const { t, i18n } = useTranslation();
   const admin = useAdmin();
   const navigate = useNavigate();
@@ -59,6 +62,7 @@ export default function UserMenu() {
   const telemetryOpen = useTelemetryPanelOpen();
   const userId = getUserId();
   const current = asSupportedLanguage(i18n.resolvedLanguage);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   const identity = useQuery({
     queryKey: ["user", userId],
@@ -92,7 +96,7 @@ export default function UserMenu() {
         <Menu.Target>
           {/* No aria-label: the name is the visible name plus a visually hidden "Account menu" (WCAG 2.5.3 Label in Name — a label
               that replaces the visible words fails axe's label-content-name-mismatch). The initials are decoration for the name beside them. */}
-          <UnstyledButton px={4} py={2}>
+          <UnstyledButton ref={trigger} px={4} py={2} data-tour="account">
             <Group gap={6} wrap="nowrap">
               <Avatar size={28} radius="xl" color="adder" variant="light" aria-hidden>
                 {initials(name)}
@@ -102,7 +106,7 @@ export default function UserMenu() {
                   {name}
                 </Text>
               )}
-              <IconChevronDown size={14} />
+              <IconChevronDown size={14} aria-hidden="true" className={classes.accountChevron} />
               <VisuallyHidden>{t("appShell.userMenu.open")}</VisuallyHidden>
               {changelogUnseen && <VisuallyHidden>{`(${t("changelog.whatsNew")})`}</VisuallyHidden>}
             </Group>
@@ -160,15 +164,20 @@ export default function UserMenu() {
         <Menu.Item component={RouterLink} to="/notification-preferences" leftSection={<IconBellCog size={14} />}>
           {t("appShell.nav.notificationPreferences")}
         </Menu.Item>
+        {onTutorials && (
+          <Menu.Item leftSection={<IconHelpCircle size={14} />} onClick={() => onTutorials(trigger.current)}>
+            {t("tutorials.label")}
+          </Menu.Item>
+        )}
         <Menu.Item
           component={RouterLink}
-          to="/changelog"
+          to={CHANGELOG_NAV.to}
           leftSection={<IconHistory size={14} />}
           rightSection={
             changelogUnseen ? <UnreadCue size="xs">{t("changelog.newBadge")}</UnreadCue> : undefined
           }
         >
-          {t("appShell.nav.changelog")}
+          {t(CHANGELOG_NAV.label)}
           {/* The cue is aria-hidden; this carries it for a screen reader (the item's name becomes "Changelog (What's new)"). */}
           {changelogUnseen && <VisuallyHidden>{` (${t("changelog.whatsNew")})`}</VisuallyHidden>}
         </Menu.Item>

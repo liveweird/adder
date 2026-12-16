@@ -36,6 +36,8 @@
 
 - **Actors**: the seed administrator in one browser context; one throwaway user (promoted to Administrator first) in a
   second context. Both are cleaned up: the user is deleted in the scenario itself.
+- Live updates are paused in the throwaway user's browser using the socket-cap response. Each account change
+  reaches that browser through the HTTP requests from its next navigation.
 
 1. The admin creates a throwaway user and promotes it to **Administrator**; the user signs in in the second context and
    sees the **Users** nav item.

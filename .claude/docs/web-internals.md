@@ -97,8 +97,8 @@ success nor failure: it shows the inline gray `role="note"` Alert (`users.featur
 
 `WorkspaceNav.tsx` renders the same navigation groups and room links in the desktop sidebar and the mobile drawer. The desktop
 icon rail keeps its stored preference. The mobile drawer follows the shell breakpoint, closes on route changes, and returns focus
-to the menu button on dismissal or to the destination on navigation. The brand links to Home and the command palette stays in
-the header.
+to the menu button on dismissal or to the destination on navigation. The brand links to Home on the left. The tutorial launcher and
+command palette sit together on the right, followed by the notification bell and account menu. Search uses an icon on phones.
 
 Home uses one `GET /api/v1/home` query. Recent quoting replies and open owned threads lead the dashboard, followed by watched threads
 and owned rooms. At narrower widths the sections stack in this same order. Quote rows use the normal message jump and shared plain-text

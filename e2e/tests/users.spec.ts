@@ -118,6 +118,12 @@ test("an admin's demotion and deletion reach a signed-in user on their next requ
   let deleted = false;
   try {
     const userPage = await userContext.newPage();
+    // Exercise HTTP revalidation. A live role or delete hint can otherwise trigger the
+    // refresh before the hard navigation, which consumes the one-time sign-out notice.
+    await userPage.route("**/api/v1/live/tickets", (route) => route.fulfill({
+      status: 429,
+      json: { type: "urn:adder:problem:live-socket-limit", status: 429 },
+    }));
     await login(userPage, throwaway.email, throwaway.password);
     await expect(userPage.getByRole("link", { name: "Users" })).toBeVisible();
 
@@ -127,6 +133,7 @@ test("an admin's demotion and deletion reach a signed-in user on their next requ
     await expect(userPage.getByRole("link", { name: "Users" })).toHaveCount(0);
     await userPage.goto("/users");
     await expect(userPage.getByRole("heading", { name: "Home" })).toBeVisible();
+    await expect(userPage.getByRole("heading", { name: "Replies quoting you" })).toBeVisible();
     await expect(userPage.getByRole("button", { name: "Account menu" })).toBeVisible();
 
     // Deleted: the refresh is rejected too, so their next navigation lands on the sign-in page with the notice.

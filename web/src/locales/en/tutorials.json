@@ -1,0 +1,182 @@
+{
+  "label": "Tutorials",
+  "launch": "How this page works",
+  "quickTour": "Quick app tour",
+  "intro": "Choose a guide for the area you want to explore.",
+  "progress": "Step {{current}} of {{total}}",
+  "back": "Back",
+  "next": "Next",
+  "done": "Done",
+  "close": "Close tutorial",
+  "library": "Tutorial library",
+  "guides": {
+    "app": {
+      "overview": {
+        "title": "Welcome to Adder",
+        "body": "Adder keeps team discussions in rooms and gives each thread a workflow, owner, history, and searchable conversation. This quick tour shows you where to find the work that matters to you."
+      },
+      "navigation": {
+        "title": "Move around your workspace",
+        "body": "Use the sidebar for Home, Search, rooms, and the administration areas available to your role. Your joined rooms appear in the Rooms section, and the menu button opens the same navigation on smaller screens."
+      },
+      "search": {
+        "title": "Go anywhere quickly",
+        "body": "Use the search box in the top bar to open the command palette and jump to a page or room. The Search page goes further, with filters and a query language for finding conversations."
+      },
+      "account": {
+        "title": "Help and account controls",
+        "body": "The question-mark button beside Search opens the guide for this page. In the account menu you can browse all tutorials, switch language or theme, and manage notification preferences."
+      }
+    },
+    "home": {
+      "overview": {
+        "title": "Your work at a glance",
+        "body": "Home brings together recent replies that quoted you, open threads you own, watched threads, and rooms you own. New-activity markers help you start with what changed."
+      },
+      "actions": {
+        "title": "Continue where attention is needed",
+        "body": "Open a thread to jump back into its conversation. A join-request count on an owned room takes you directly to Members, where you can review it."
+      }
+    },
+    "search": {
+      "overview": {
+        "title": "Search across your rooms",
+        "body": "Search finds threads and matching messages in rooms you can access. Filter by thread state, watched or unread threads, and curated tags even before entering keywords."
+      },
+      "actions": {
+        "title": "Build a precise query",
+        "body": "Open Search syntax to insert exact phrases and filters such as in:, from:, status:, hashtag:, or during:. Type directly for suggestions and corrections, and combine terms with spaces so every term must match."
+      }
+    },
+    "rooms": {
+      "overview": {
+        "title": "Find and enter rooms",
+        "body": "Joined lists your rooms, while Browse shows public and visible restricted rooms. Public rooms can be joined immediately, visible restricted rooms accept join requests, and hidden rooms appear only to their members."
+      },
+      "actions": {
+        "title": "Create or arrange your workspace",
+        "body": "Create a room by choosing its permanent access type and a workflow template. Include archived rooms when you need older history, or use Organize rooms to make private groups and order the room links in your own sidebar."
+      }
+    },
+    "room": {
+      "overview": {
+        "title": "Work through room threads",
+        "body": "The Threads tab keeps the room's discussion list beside the selected conversation. Scope, sorting, filters, pins, and focus mode help you control the view without losing your place."
+      },
+      "actions": {
+        "title": "Start, reply, and move work forward",
+        "body": "Members can start threads and reply in active rooms. A thread shows only workflow transitions that are currently valid, while its details hold ownership, fields, tags, hashtags, and history."
+      }
+    },
+    "roomSearch": {
+      "overview": {
+        "title": "Search inside one room",
+        "body": "Room search uses the same message and thread search as the workspace search, already limited to this room. Results keep their thread context and link to the matching conversation."
+      },
+      "actions": {
+        "title": "Use room-aware suggestions",
+        "body": "Combine words with thread state, owners, participants, dates, links, reactions, emoji, statuses, and hashtags. Status and hashtag suggestions come from this room's own workflow and conversations."
+      }
+    },
+    "roomMembers": {
+      "overview": {
+        "title": "See who has access",
+        "body": "Members lists everyone in the room and identifies its owners. Owners and administrators can add people or a team's current roster and manage room membership."
+      },
+      "actions": {
+        "title": "Share responsibility safely",
+        "body": "Owners can promote any number of co-owners, return an owner to member, and review requests for visible restricted rooms. The final owner cannot step down, leave, or be removed until another owner is appointed."
+      }
+    },
+    "roomWorkflow": {
+      "overview": {
+        "title": "Shape how threads progress",
+        "body": "A room workflow defines its ordered statuses and custom thread fields. Everyone in the room can read it, while room owners and administrators can edit it when the room is active."
+      },
+      "actions": {
+        "title": "Edit without losing active work",
+        "body": "Add, reorder, or retire statuses and fields, then save the draft. If threads still use a status you want to remove, choose which status they should move to."
+      }
+    },
+    "roomSettings": {
+      "overview": {
+        "title": "Manage room details and availability",
+        "body": "Owners and administrators can change an active room's name and description. The access type chosen at creation remains fixed so members always understand how the room can be discovered."
+      },
+      "actions": {
+        "title": "Archive or delete a room",
+        "body": "Archiving makes the room read-only while keeping its members and history, and it can be reversed later. Permanent deletion is an administrator action and asks for confirmation because it cannot be undone."
+      }
+    },
+    "organizeRooms": {
+      "overview": {
+        "title": "Build your own room layout",
+        "body": "Create named groups and arrange joined rooms in the order that works for you. This organization belongs only to your account and changes how your room links appear in the sidebar."
+      },
+      "actions": {
+        "title": "Drag, move, then save",
+        "body": "Use drag handles to move groups and rooms, or use each item's actions menu for keyboard and touch-friendly moves. Changes stay in a draft until Save organization, and Discard restores the last saved layout."
+      }
+    },
+    "teams": {
+      "overview": {
+        "title": "Maintain reusable teams",
+        "body": "Teams collect people into named groups that everyone can browse. A team can be added to a room in one action, using its current membership as a snapshot."
+      },
+      "actions": {
+        "title": "Open a team to see its members",
+        "body": "Select a team to view the people in it. Administrators can create teams, edit their details and membership, or delete teams that are no longer needed."
+      }
+    },
+    "users": {
+      "overview": {
+        "title": "Administer user accounts",
+        "body": "Administrators can find accounts by name, email, or role, then create or edit a user. A linked name opens the person's profile."
+      },
+      "actions": {
+        "title": "Handle credentials carefully",
+        "body": "Copy a generated or reset password before closing its one-time reveal. Use the account's actions to edit roles and features, link an Okta identity, or delete an account."
+      }
+    },
+    "workflowTemplates": {
+      "overview": {
+        "title": "Prepare workflows for new rooms",
+        "body": "Workflow templates package ordered statuses and custom fields for room creation. A new room copies the selected template, so later template edits do not change existing rooms."
+      },
+      "actions": {
+        "title": "Design and reuse a template",
+        "body": "Create a template, define its statuses and fields, then save it for room creators to choose. Open a template by name to edit it, or use the row menu to remove an obsolete template."
+      }
+    },
+    "tags": {
+      "overview": {
+        "title": "Curate consistent thread tags",
+        "body": "The tag registry groups approved tags into named categories. Thread authors and editors choose from this shared vocabulary, which keeps filtering and search consistent across rooms."
+      },
+      "actions": {
+        "title": "Manage categories and their tags",
+        "body": "Administrators can create or edit a category's name, description, and tag list. Retiring registry entries preserves tags already attached to threads while keeping them out of new choices."
+      }
+    },
+    "featureFlags": {
+      "overview": {
+        "title": "Control feature availability",
+        "body": "Administrators select a feature and see whether it is enabled for each user. Name, email, and state filters narrow the list without changing anyone."
+      },
+      "actions": {
+        "title": "Change one account or a filtered set",
+        "body": "Toggle a single user's switch, or enable or disable the feature for every account matching the current filters. Bulk changes show the affected count and require confirmation."
+      }
+    },
+    "changelog": {
+      "overview": {
+        "title": "See what changed",
+        "body": "Changelog lists Adder's releases from newest to oldest in English and Polish. The version link at the bottom of the sidebar opens it from anywhere in the app."
+      },
+      "actions": {
+        "title": "Check the running build",
+        "body": "Start with the newest entry to learn what changed in the current version. The sidebar footer shows its version, commit, and build time, with the full details available on hover when the sidebar is collapsed."
+      }
+    }
+  }
+}

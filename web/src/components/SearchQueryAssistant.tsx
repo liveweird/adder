@@ -267,6 +267,7 @@ const SearchQueryAssistant = forwardRef<SearchQueryAssistantHandle, Props>(funct
               color="gray"
               size="compact-sm"
               leftSection={<IconAdjustmentsHorizontal size={16} />}
+              data-tour="search-syntax"
               aria-expanded={helpOpened}
               onClick={() => setHelpOpened((opened) => !opened)}
             >

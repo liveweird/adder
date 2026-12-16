@@ -69,11 +69,14 @@ const NAV_SECTIONS: ReadonlyArray<NavSection> = [
   },
 ];
 
-/** Account-scoped leaves: the header user menu and the palette render them, the sidebar never. */
+/** The changelog also opens from the version link in the sidebar footer. */
+export const CHANGELOG_NAV = { to: "/changelog", label: "appShell.nav.changelog", icon: IconHistory } satisfies NavLeaf;
+
+/** Account-scoped leaves for the header user menu and command palette. */
 export const ACCOUNT_NAV: ReadonlyArray<NavLeaf> = [
   { to: "/change-password", label: "appShell.nav.changePassword", icon: IconKey },
   { to: "/notification-preferences", label: "appShell.nav.notificationPreferences", icon: IconBellCog, keywords: ["notification emails", "powiadomienia e-mailem"] },
-  { to: "/changelog", label: "appShell.nav.changelog", icon: IconHistory },
+  CHANGELOG_NAV,
 ];
 
 /** The sections a session may see: admin-only leaves filtered, empty sections dropped. */
