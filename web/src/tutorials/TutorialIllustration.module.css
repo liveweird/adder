@@ -1,0 +1,71 @@
+.figure {
+  margin: 0;
+  padding: var(--mantine-spacing-xs);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--adder-canvas);
+}
+
+.cards,
+.flow,
+.rows {
+  display: grid;
+  gap: var(--mantine-spacing-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
+
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-xs);
+  position: relative;
+  min-inline-size: 0;
+  padding: var(--mantine-spacing-xs);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-body);
+}
+
+.flow .item {
+  align-items: center;
+}
+
+.flow .item:not(:last-child)::after {
+  position: absolute;
+  inset-inline-start: calc(var(--mantine-spacing-xs) + 9px);
+  inset-block-start: 100%;
+  block-size: calc(var(--mantine-spacing-xs) + 2px);
+  border-inline-start: 1px solid var(--adder-accent-ink);
+  content: "";
+}
+
+.icon {
+  flex: none;
+  color: var(--adder-accent-ink);
+}
+
+.words {
+  display: grid;
+  gap: 0.125rem;
+  min-inline-size: 0;
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1.4;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.words code {
+  justify-self: start;
+  color: var(--adder-accent-ink);
+}
+
+.detail,
+.words code + span {
+  font-weight: 400;
+}

@@ -48,6 +48,8 @@ and the search-vector recompute runbook in [persistence.md](persistence.md).
 
 ## Compatibility boundaries
 
+- Guided tutorials port Toadie's React Joyride 3.2.0 runner. It shares the existing Floating UI
+  React DOM package and is imported only by the lazy walkthrough chunk.
 - Keep TypeScript on the supported shared major across web and E2E. TypeScript 7 needs a
   coordinated migration: the current ESLint tooling requires TypeScript below 6.1, and
   `openapi-typescript` uses the compiler API and declares TypeScript 5. The existing web

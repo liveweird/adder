@@ -17,6 +17,20 @@ interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: "1.47.0",
+    date: "2026-12-16",
+    en: `**Adder 1.47.0 — guided tutorials**
+
+- Select the question mark beside Search to learn how the current page works. Open Tutorials from the account menu to browse the library or take a quick app tour.
+- Follow guides for every sidebar destination, room organization, and the five room tabs. Illustrated examples explain room access, structured search, and workflow transitions.
+- Replay the guides in English or Polish. The tutorial library shows the administration guides available to your role.`,
+    pl: `**Adder 1.47.0 — samouczki**
+
+- Wybierz znak zapytania obok wyszukiwarki, aby dowiedzieć się, jak działa bieżąca strona. W menu konta otwórz Samouczki, aby przejrzeć bibliotekę lub uruchomić krótką prezentację aplikacji.
+- Skorzystaj z przewodników po wszystkich pozycjach paska bocznego, organizacji pokoi i pięciu kartach pokoju. Ilustrowane przykłady wyjaśniają zasady dostępu, składnię wyszukiwania i zmiany statusu wątków.
+- Do przewodników możesz wracać w języku angielskim lub polskim. Biblioteka pokazuje samouczki administracyjne dostępne dla Twojej roli.`,
+  },
+  {
     version: "1.46.0",
     date: "2026-12-01",
     en: `**Adder 1.46.0 — optional Okta sign-in**

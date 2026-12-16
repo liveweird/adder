@@ -22,6 +22,7 @@ import enTeams from "./locales/en/teams.json";
 import enThreads from "./locales/en/threads.json";
 import enThreadLifecycle from "./locales/en/threadLifecycle.json";
 import enTelemetry from "./locales/en/telemetry.json";
+import enTutorials from "./locales/en/tutorials.json";
 import enWorkflows from "./locales/en/workflows.json";
 
 /**
@@ -74,6 +75,7 @@ export const en = {
   threads: enThreads,
   threadLifecycle: enThreadLifecycle,
   telemetry: enTelemetry,
+  tutorials: enTutorials,
   workflows: enWorkflows,
 };
 

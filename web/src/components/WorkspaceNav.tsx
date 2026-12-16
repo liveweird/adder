@@ -3,7 +3,7 @@ import { Link as RouterLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { RoomOrganization } from "../api/roomOrganization";
 import type { useRailRooms } from "../hooks/useRailRooms";
-import { ROOMS_SECTION, type NavSection } from "../utils/navigation";
+import { CHANGELOG_NAV, ROOMS_SECTION, type NavSection } from "../utils/navigation";
 import classes from "../theme.module.css";
 import RoomsRail from "./RoomsRail";
 import VersionStamp from "./VersionStamp";
@@ -77,7 +77,7 @@ export default function WorkspaceNav({
         ))}
       </ScrollArea>
       <div className={classes.navFooter}>
-        <VersionStamp to="/changelog" ta={rail ? "center" : "start"} compact={rail} onNavigate={onNavigate} />
+        <VersionStamp to={CHANGELOG_NAV.to} ta={rail ? "center" : "start"} compact={rail} onNavigate={onNavigate} />
       </div>
     </>
   );

@@ -1,0 +1,182 @@
+{
+  "label": "Samouczki",
+  "launch": "Jak działa ta strona",
+  "quickTour": "Krótka prezentacja aplikacji",
+  "intro": "Wybierz przewodnik po obszarze, który chcesz poznać.",
+  "progress": "Krok {{current}} z {{total}}",
+  "back": "Wstecz",
+  "next": "Dalej",
+  "done": "Gotowe",
+  "close": "Zamknij samouczek",
+  "library": "Biblioteka samouczków",
+  "guides": {
+    "app": {
+      "overview": {
+        "title": "Witaj w Adderze",
+        "body": "Adder porządkuje rozmowy zespołów w pokojach, a każdemu wątkowi przypisuje przepływ pracy, właściciela, historię i przeszukiwalną konwersację. Ta krótka prezentacja pokazuje, gdzie znaleźć najważniejsze dla Ciebie sprawy."
+      },
+      "navigation": {
+        "title": "Poruszaj się po obszarze roboczym",
+        "body": "Na pasku bocznym znajdziesz stronę główną, wyszukiwanie, pokoje oraz obszary administracyjne dostępne dla Twojej roli. Pokoje, do których należysz, pojawiają się w sekcji Pokoje, a na mniejszym ekranie tę samą nawigację otwiera przycisk menu."
+      },
+      "search": {
+        "title": "Szybko docieraj w dowolne miejsce",
+        "body": "Pole wyszukiwania na górnym pasku otwiera paletę poleceń, z której przejdziesz do strony lub pokoju. Strona Wyszukiwanie oferuje dodatkowo filtry i język zapytań do znajdowania rozmów."
+      },
+      "account": {
+        "title": "Pomoc i ustawienia konta",
+        "body": "Przycisk ze znakiem zapytania obok wyszukiwarki otwiera przewodnik po bieżącej stronie. W menu konta możesz przejrzeć wszystkie samouczki, zmienić język lub motyw i ustawić powiadomienia."
+      }
+    },
+    "home": {
+      "overview": {
+        "title": "Twoja praca w skrócie",
+        "body": "Strona główna łączy ostatnie odpowiedzi cytujące Twoje wiadomości, otwarte wątki należące do Ciebie, obserwowane wątki i pokoje, których jesteś właścicielem. Oznaczenia nowej aktywności pomagają zacząć od tego, co się zmieniło."
+      },
+      "actions": {
+        "title": "Wróć do spraw wymagających uwagi",
+        "body": "Otwórz wątek, aby kontynuować rozmowę. Liczba próśb o dołączenie przy pokoju, którego jesteś właścicielem, prowadzi bezpośrednio do strony Członkowie, gdzie możesz je rozpatrzyć."
+      }
+    },
+    "search": {
+      "overview": {
+        "title": "Przeszukuj swoje pokoje",
+        "body": "Wyszukiwanie znajduje wątki i pasujące wiadomości w pokojach, do których masz dostęp. Możesz filtrować według stanu wątku, obserwowanych lub nieprzeczytanych wątków oraz zatwierdzonych tagów nawet bez wpisywania słów."
+      },
+      "actions": {
+        "title": "Zbuduj precyzyjne zapytanie",
+        "body": "Otwórz Składnię wyszukiwania, aby wstawić dokładne frazy i filtry, takie jak in:, from:, status:, hashtag: lub during:. Pisz bezpośrednio, aby otrzymywać podpowiedzi i korekty, a terminy rozdzielaj spacjami — każdy z nich musi pasować."
+      }
+    },
+    "rooms": {
+      "overview": {
+        "title": "Znajduj pokoje i dołączaj do nich",
+        "body": "Widok Dołączone zawiera Twoje pokoje, a Przeglądaj pokazuje pokoje publiczne i widoczne pokoje z ograniczonym dostępem. Do publicznych dołączysz od razu, do widocznych możesz wysłać prośbę o dostęp, a ukryte widzą wyłącznie należące do nich osoby."
+      },
+      "actions": {
+        "title": "Twórz pokoje i porządkuj obszar roboczy",
+        "body": "Podczas tworzenia pokoju wybierz jego stały typ dostępu i szablon przepływu pracy. Uwzględnij zarchiwizowane pokoje, gdy potrzebujesz starszej historii, albo użyj strony Organizuj pokoje, aby utworzyć prywatne grupy i ustalić kolejność odnośników na własnym pasku bocznym."
+      }
+    },
+    "room": {
+      "overview": {
+        "title": "Prowadź pracę w wątkach pokoju",
+        "body": "Karta Wątki pokazuje listę rozmów obok wybranej konwersacji. Zakres, sortowanie, filtry, przypięcia i tryb skupienia pozwalają dostosować widok bez utraty miejsca."
+      },
+      "actions": {
+        "title": "Rozpoczynaj rozmowy i prowadź pracę dalej",
+        "body": "Członkowie mogą rozpoczynać wątki i odpowiadać w aktywnych pokojach. Wątek pokazuje wyłącznie dostępne obecnie przejścia przepływu pracy, a w szczegółach znajdziesz właściciela, pola, tagi, hashtagi i historię."
+      }
+    },
+    "roomSearch": {
+      "overview": {
+        "title": "Szukaj w jednym pokoju",
+        "body": "Wyszukiwanie w pokoju korzysta z tego samego mechanizmu wyszukiwania wiadomości i wątków co cały obszar roboczy, ale od razu ogranicza wyniki do tego pokoju. Wyniki zachowują kontekst wątku i prowadzą do pasującej rozmowy."
+      },
+      "actions": {
+        "title": "Korzystaj z podpowiedzi związanych z pokojem",
+        "body": "Łącz słowa ze stanem wątku, właścicielami, uczestnikami, datami, odnośnikami, reakcjami, emoji, statusami i hashtagami. Podpowiedzi statusów i hashtagów pochodzą z przepływu pracy i rozmów tego pokoju."
+      }
+    },
+    "roomMembers": {
+      "overview": {
+        "title": "Sprawdź, kto ma dostęp",
+        "body": "Strona Członkowie pokazuje wszystkie osoby w pokoju i wyróżnia osoby, które nim zarządzają. Właściciele/właścicielki oraz administratorzy/administratorki mogą dodać osoby lub aktualny skład zespołu i zarządzać członkostwem."
+      },
+      "actions": {
+        "title": "Bezpiecznie dziel odpowiedzialność",
+        "body": "Właściciele mogą wyznaczyć dowolną liczbę współwłaścicieli, przywrócić właścicielowi rolę członka i rozpatrywać prośby dotyczące widocznych pokoi z ograniczonym dostępem. Ostatni właściciel nie może zrezygnować z roli, odejść ani zostać usunięty, dopóki nie wyznaczy kolejnego."
+      }
+    },
+    "roomWorkflow": {
+      "overview": {
+        "title": "Określ sposób realizacji wątków",
+        "body": "Przepływ pracy pokoju definiuje uporządkowane statusy i własne pola wątków. Każdy członek pokoju może go odczytać, a właściciele pokoju i administratorzy mogą go edytować, gdy pokój jest aktywny."
+      },
+      "actions": {
+        "title": "Edytuj bez utraty aktywnej pracy",
+        "body": "Dodawaj, porządkuj lub wycofuj statusy i pola, a następnie zapisz szkic. Jeśli wątki nadal używają statusu, który chcesz usunąć, wybierz ich nowy status."
+      }
+    },
+    "roomSettings": {
+      "overview": {
+        "title": "Zarządzaj szczegółami i dostępnością pokoju",
+        "body": "Właściciele i administratorzy mogą zmieniać nazwę i opis aktywnego pokoju. Typ dostępu wybrany podczas tworzenia pozostaje stały, dzięki czemu członkowie zawsze wiedzą, jak można znaleźć pokój."
+      },
+      "actions": {
+        "title": "Zarchiwizuj lub usuń pokój",
+        "body": "Archiwizacja przełącza pokój w tryb tylko do odczytu, zachowuje członków i historię, a później można ją cofnąć. Trwałe usunięcie jest działaniem administratora i wymaga potwierdzenia, ponieważ nie można go cofnąć."
+      }
+    },
+    "organizeRooms": {
+      "overview": {
+        "title": "Utwórz własny układ pokoi",
+        "body": "Twórz nazwane grupy i ustawiaj pokoje w kolejności, która Ci odpowiada. Ta organizacja należy wyłącznie do Twojego konta i zmienia sposób wyświetlania odnośników do pokoi na pasku bocznym."
+      },
+      "actions": {
+        "title": "Przeciągaj, przenoś i zapisuj",
+        "body": "Użyj uchwytów, aby przenosić grupy i pokoje, albo menu działań elementu do obsługi klawiaturą lub dotykiem. Zmiany pozostają w szkicu do wybrania opcji Zapisz organizację, a Odrzuć zmiany przywraca ostatni zapisany układ."
+      }
+    },
+    "teams": {
+      "overview": {
+        "title": "Utrzymuj zespoły wielokrotnego użytku",
+        "body": "Zespoły łączą osoby w nazwane grupy, które każdy może przeglądać. Cały zespół można dodać do pokoju jednym działaniem, używając jego aktualnego składu jako migawki."
+      },
+      "actions": {
+        "title": "Otwórz zespół, aby zobaczyć jego członków",
+        "body": "Wybierz zespół, aby wyświetlić należące do niego osoby. Administratorzy mogą tworzyć zespoły, edytować ich szczegóły i skład albo usuwać te, które nie są już potrzebne."
+      }
+    },
+    "users": {
+      "overview": {
+        "title": "Administruj kontami użytkowników",
+        "body": "Administratorzy/administratorki mogą wyszukiwać konta według nazwy, adresu e-mail lub roli, a następnie je tworzyć i edytować. Odnośnik z nazwą osoby prowadzi do jej profilu."
+      },
+      "actions": {
+        "title": "Ostrożnie obchodź się z danymi logowania",
+        "body": "Skopiuj wygenerowane lub zresetowane hasło przed zamknięciem okna, które pokazuje je tylko raz. Działania na koncie pozwalają zmienić role i funkcje, powiązać tożsamość Okta lub usunąć konto."
+      }
+    },
+    "workflowTemplates": {
+      "overview": {
+        "title": "Przygotuj przepływy pracy dla nowych pokoi",
+        "body": "Szablony przepływu pracy łączą uporządkowane statusy i własne pola używane podczas tworzenia pokoju. Nowy pokój kopiuje wybrany szablon, więc późniejsze zmiany szablonu nie wpływają na istniejące pokoje."
+      },
+      "actions": {
+        "title": "Projektuj szablony i używaj ich ponownie",
+        "body": "Utwórz szablon, zdefiniuj statusy i pola, a następnie zapisz go dla osób tworzących pokoje. Otwórz szablon przez jego nazwę, aby go edytować, albo usuń nieaktualny szablon z menu wiersza."
+      }
+    },
+    "tags": {
+      "overview": {
+        "title": "Utrzymuj spójne tagi wątków",
+        "body": "Rejestr tagów grupuje zatwierdzone tagi w nazwane kategorie. Autorzy i osoby edytujące wątki wybierają ze wspólnego słownika, dzięki czemu filtrowanie i wyszukiwanie pozostają spójne między pokojami."
+      },
+      "actions": {
+        "title": "Zarządzaj kategoriami i ich tagami",
+        "body": "Administratorzy mogą tworzyć lub edytować nazwę, opis i listę tagów kategorii. Wycofanie wpisów z rejestru zachowuje tagi już przypisane do wątków, ale usuwa je z nowych wyborów."
+      }
+    },
+    "featureFlags": {
+      "overview": {
+        "title": "Kontroluj dostępność funkcji",
+        "body": "Administratorzy wybierają funkcję i sprawdzają, czy jest włączona dla każdej osoby. Filtry nazwy, adresu e-mail i stanu zawężają listę bez zmieniania kont."
+      },
+      "actions": {
+        "title": "Zmień jedno konto lub przefiltrowaną grupę",
+        "body": "Przełącz funkcję dla pojedynczej osoby albo włącz lub wyłącz ją dla wszystkich kont pasujących do bieżących filtrów. Zmiany zbiorcze pokazują liczbę objętych kont i wymagają potwierdzenia."
+      }
+    },
+    "changelog": {
+      "overview": {
+        "title": "Sprawdź, co się zmieniło",
+        "body": "Historia zmian pokazuje wydania Addera od najnowszego w języku angielskim i polskim. Odnośnik z wersją u dołu paska bocznego otwiera ją z dowolnego miejsca w aplikacji."
+      },
+      "actions": {
+        "title": "Sprawdź uruchomioną kompilację",
+        "body": "Zacznij od najnowszego wpisu, aby poznać zmiany w bieżącej wersji. Stopka paska bocznego pokazuje wersję, identyfikator zmiany i czas kompilacji, a po zwinięciu paska pełne informacje są dostępne po najechaniu."
+      }
+    }
+  }
+}
