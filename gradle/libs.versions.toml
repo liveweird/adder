@@ -16,7 +16,7 @@ detekt = "1.23.8"
 # JSON functions are now bound parameters); Adder uses none of them, the full suite passed on it.
 # 1.6.0 (2026-10-24): R2DBC DAO + bug fixes, no breaking changes listed, no transitive moves; full suite passed twice.
 # 1.6.1 (2026-11): patch round (deps-2026-11), no API change used here; full suite passed.
-exposed = "1.6.1"
+exposed = "1.6.2"
 flyway = "13.14.0"
 kotlin = "2.5.0"
 kover = "0.9.11"
