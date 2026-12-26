@@ -203,6 +203,10 @@ Flow's batch-by-batch bump log (2026-09 .. 2026-11) is not carried over: Adder s
 integration-only clients, `infra/outbound`'s guarded HTTP client with them), and its own rounds are recorded below, newest first, as they happen. The v0.1.0 lockfiles and
 `gradle/verification-metadata.xml` were regenerated from an empty `GRADLE_USER_HOME` per `dependency-reproducibility.md`.
 
+**2026-12-26: shadow-utils in the runtime image.** `login` and `passwd` join the Noble packages the runtime stage upgrades, with
+`1:4.13+dfsg1-4ubuntu3.4` as the enforced floor, which fixes [CVE-2026-150246](https://avd.aquasec.com/nvd/cve-2026-150246). The
+pinned Temurin index still ships `4ubuntu3.2`, so the image scan was red on master's nightly run and on the open Dependabot PRs.
+
 **2026-12-15 dependency round.**
 
 - **Gradle.** Netty 4.2.22.Final, Flyway 13.14.0, Gradle 9.9.4 and Plexus Utils 4.3.0
