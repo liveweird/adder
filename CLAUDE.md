@@ -11,7 +11,7 @@ at first, passable like a Jira assignee); a thread in a CLOSED-category status i
 or an ADMIN reopens it. Room content is filterable, sortable and searchable; the usual chat affordances apply (pins, @mentions, reactions, emoji,
 #hashtags). Updates reach open browsers live over a WebSocket.
 
-**Roadmap:** **1.46.0 (current: optional Okta sign-in)**. The complete version chain, scope and decisions live in `.claude/docs/product.md`.
+**Roadmap:** **1.47.1 (current: security and maintenance)**. The complete version chain, scope and decisions live in `.claude/docs/product.md`.
 The domain sketch: `.claude/docs/chat-model.md`; the live protocol: `.claude/docs/live.md`. Open items: `BACKLOG.md`.
 
 Brand: olive / venom chartreuse (the `adder` colour tuple in `web/src/theme.ts`, `primaryShade: { light: 8, dark: 9 }`). The logo "Strike" shows
@@ -106,7 +106,7 @@ except the composition root (`infra/db/Database.kt`, `Bootstrap.kt`); `telemetry
 - `infra/outbound/` — guarded outbound HTTPS and bounded metadata and raster parsing for message link previews (`security.md`).
 - `infra/mail/` — outbound email (Lettuce's, ported): `MAIL_TRANSPORT` log/smtp/disabled; the `log` transport is refused in production (fail-closed); a null mailer = email features answer 503.
 - `infra/crypto/` — encryption at rest (Lettuce's, ported): `FieldCipher` (AES-256-GCM `enc:v1:` envelopes, current + rotation key), `configureCrypto` (`DATA_ENCRYPTION_KEY`; a burned key fails startup closed). Browser push encrypts provider endpoints before storing them (`security.md`).
-- `infra/db/` — Flyway bootstrap, the R2DBC composition root (`Database.kt`, `ChatWiring.kt`), the seed bootstrap (admin rotation, prod fail-closed), `SoftDelete.kt` (ONE `active()` predicate, `lockActiveForWrite`), `Sql.kt` (`containsNormalized`, the only substring filter), `EventLog.kt` (the paged per-record history; the actor table is passed in), `Jsonb*.kt`, `Fts.kt` (V16), `MultiRowInsert.kt`, `Locking.kt` (`lockingTransaction`, the tag registry's only), `StatementTimeoutCache.kt` (only `queryTimeout` may set `STATEMENT_TIMEOUT`), `LeakedSocketGuard.kt`, `DetachingConnectionFactory.kt` (pool hygiene), `NotifyConnectionFactoryKey` (the listener's own factory); `persistence.md`.
+- `infra/db/` — Flyway bootstrap, the R2DBC composition root (`Database.kt`, `ChatWiring.kt`), the seed bootstrap (admin rotation, prod fail-closed), `SoftDelete.kt` (ONE `active()` predicate, `lockActiveForWrite`), `Sql.kt` (`containsNormalized`, the only substring filter), `EventLog.kt` (the paged per-record history; the actor table is passed in), `Jsonb*.kt`, `Fts.kt` (V16), `MultiRowInsert.kt`, `Locking.kt` (`lockingTransaction`, the tag registry's only), `StatementTimeoutCache.kt` (only `queryTimeout` may set `STATEMENT_TIMEOUT`), `DetachingConnectionFactory.kt` (pool hygiene), `NotifyConnectionFactoryKey` (the listener's own factory); `persistence.md`.
 - `infra/paging/` — the shared list-endpoint machinery (Lettuce's, ported verbatim; `list-endpoints.md`).
 - `infra/validation/` — cross-feature input helpers (`sanitizeSingleLine`: trim + control-char 400; `sanitizeMultiLine`: message bodies, `\n`/`\t` kept).
 - `infra/json/` — `CanonicalJson.kt` (canonical JSON + sha256 for stored payloads), `JsonParams.kt` (string-map event params).

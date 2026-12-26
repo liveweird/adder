@@ -50,7 +50,7 @@ data class NotifyListenerTimings(
 
 const val DEFAULT_CHANNEL_CAPACITY = 1024
 
-/** More decorators than any factory stacks (the leaked-socket guard is one); a deeper chain is a bug, not a connection. */
+/** More decorators than any factory stacks (the pool stacks two); a deeper chain is a bug, not a connection. */
 private const val MAX_UNWRAP_DEPTH = 8
 
 /**
@@ -188,7 +188,7 @@ class NotifyListener(
             pid = null
             subscription?.dispose()
             withContext(NonCancellable) {
-                // A close that hangs on a dead socket must not hold the loop: the leaked-socket guard disposes the channel after it.
+                // A close that hangs on a dead socket must not hold the loop: the driver disposes the channel when the timeout cancels it.
                 withTimeoutOrNull(timings.stepTimeout) { Mono.from(connection.close()).awaitFirstOrNull() }
             }
         }
