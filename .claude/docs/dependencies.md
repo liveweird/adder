@@ -209,8 +209,8 @@ integration-only clients, `infra/outbound`'s guarded HTTP client with them), and
   r2dbc-postgresql 1.1.4, r2dbc-pool 1.0.3 and Reactor BOM 2026.0.1 (Core 3.9.1, Netty 1.4.1, Pool 1.3.1). HttpClient 5.6.6 follows
   transitively. Reactor Netty 1.4.1 and Ktor 3.6.3 are both built on Netty 4.2.22, the version already pinned.
 - **Driver leak fixed upstream.** r2dbc-postgresql 1.1.4 closes the socket after an inbound error
-  ([#759](https://github.com/pgjdbc/r2dbc-postgresql/issues/759)). `LeakedSocketGuardTest` now pins the fix, and the guard's removal is in
-  [BACKLOG.md](../../BACKLOG.md).
+  ([#759](https://github.com/pgjdbc/r2dbc-postgresql/issues/759)). Adder 1.47.1 removes the guard that worked around it, and
+  `BrokenConnectionTest` pins the fix.
 - **Checksums.** Superseded entries are removed. The Jackson 2.23.0 BOM POM stays because test compilation still consults it.
 - **OpenTelemetry.** SDK 1.69.1 (#104) stays deferred: the newest instrumentation, 2.34.0-alpha, uses SDK 1.68.0.
 - **Images.** `e2e/compose.sso.yaml` takes the Node digest that #100 gave the Dockerfile.

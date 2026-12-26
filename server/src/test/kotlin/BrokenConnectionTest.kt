@@ -1,7 +1,5 @@
 package ch.nokillswit
 
-import ch.nokillswit.infra.db.LeakedSocketClosingConnection
-import ch.nokillswit.infra.db.LeakedSockets
 import ch.nokillswit.infra.db.connectPooledDatabase
 import ch.nokillswit.infra.db.withIdleInTransactionTimeout
 import io.r2dbc.postgresql.PostgresqlConnectionFactoryProvider
@@ -18,7 +16,6 @@ import org.jetbrains.exposed.v1.r2dbc.R2dbcTransaction
 import org.jetbrains.exposed.v1.r2dbc.transactions.suspendTransaction
 import java.time.Duration
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -26,17 +23,17 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * The defences against a backend left holding its transaction by a client that stopped talking to it (`build-times.md`
- * WHY 24, `.claude/docs/persistence.md` "Connection pool"): `LeakedSocketGuard.kt` (r2dbc-postgresql up to 1.1.3 left the socket
- * open after a "Response queue is full"; 1.1.4 closes it) and the pool's `idle_in_transaction_session_timeout`. Each test builds its own
- * small pool under a unique `application_name` and watches its backends from a plain JDBC session; the row it locks is a
+ * No client that stopped talking to PostgreSQL may leave a backend holding its transaction (`.claude/docs/persistence.md` "Connection
+ * pool"): the driver closes the socket of a connection it gave up on (r2dbc-postgresql up to 1.1.3 left it open after a "Response queue
+ * is full"; 1.1.4 fixed it), and the server ends a session idle inside a transaction (`idle_in_transaction_session_timeout`). Each test
+ * builds its own small pool under a unique `application_name` and watches its backends from a plain JDBC session; the row it locks is a
  * team row it seeded itself.
  *
  * The driver failure is injected the way the overflow branch of `onNext` raises it: `BackendMessageSubscriber.onError` with the
- * driver's own `ResponseQueueException`, on the connection's event loop — but with the connection idle between statements,
- * not mid-stream (the guard only depends on the state `onError` leaves behind).
+ * driver's own `ResponseQueueException`, on the connection's event loop, but with the connection idle between statements, not
+ * mid-stream.
  */
-class LeakedSocketGuardTest {
+class BrokenConnectionTest {
     private val baseOptions: ConnectionFactoryOptions
         get() = ConnectionFactoryOptions.parse(PostgresTestSupport.r2dbcUrl).mutate()
             .option(ConnectionFactoryOptions.USER, PostgresTestSupport.user)
@@ -89,7 +86,7 @@ class LeakedSocketGuardTest {
         exec("SELECT id FROM teams WHERE id = ${teamId.toInt()} FOR UPDATE") { it.get(0) }?.toList()
     }
 
-    /** The raw driver connection under the pooled, cached and guarded wrappers of the CURRENT transaction. */
+    /** The raw driver connection under the pooled and cached wrappers of the CURRENT transaction. */
     private suspend fun R2dbcTransaction.driverConnection(): Any {
         // Exposed keeps the transaction's acquired connection in a private field (its `connection` publisher would acquire another).
         val exposed = connection()
@@ -121,14 +118,9 @@ class LeakedSocketGuardTest {
     }
 
     @Test
-    fun `the guard finds the driver internals it needs`() {
-        assertTrue(LeakedSockets.supported, "r2dbc-postgresql renamed PostgresqlConnection.client or ReactorNettyClient.connection")
-    }
-
-    @Test
     fun `a connection the driver gave up on is closed, so its backend ends and its row lock is released`() {
-        val appName = "adder-guard-${UUID.randomUUID()}"
-        val team = runBlocking { TestTeams.seed("guard-${UUID.randomUUID()}") }
+        val appName = "adder-broken-${UUID.randomUUID()}"
+        val team = runBlocking { TestTeams.seed("broken-${UUID.randomUUID()}") }
         withPool(appName) { db ->
             val failure = runCatching {
                 suspendTransaction(db) {
@@ -147,15 +139,15 @@ class LeakedSocketGuardTest {
     }
 
     /**
-     * The upstream fix (r2dbc-postgresql 1.1.4, pgjdbc/r2dbc-postgresql#759), pinned on an UNGUARDED connection straight from
-     * the driver's factory and without calling `close()`: the driver itself must close the socket. When this fails after a
-     * driver change, the leak is back and only `LeakedSocketGuard.kt` stands between it and the pool.
+     * The upstream fix (r2dbc-postgresql 1.1.4, pgjdbc/r2dbc-postgresql#759), pinned on a connection straight from the driver's
+     * factory and without calling `close()`: the driver itself must close the socket. When this fails after a driver change, the
+     * leak is back, and a broken connection keeps its locks (Adder 1.47.0 has the guard that worked around it).
      */
     @Test
-    fun `without the guard the driver closes the socket itself and the backend releases its lock`() = runBlocking {
+    fun `after an inbound error the driver closes the socket itself and the backend releases its lock`() = runBlocking {
         PostgresTestSupport.ensureMigrated()
-        val appName = "adder-unguarded-${UUID.randomUUID()}"
-        val team = TestTeams.seed("unguarded-${UUID.randomUUID()}")
+        val appName = "adder-inbound-${UUID.randomUUID()}"
+        val team = TestTeams.seed("inbound-${UUID.randomUUID()}")
         val connection = ConnectionFactories.get(options(appName)).create().awaitSingle()
         try {
             connection.beginTransaction().awaitFirstOrNull()
@@ -167,42 +159,8 @@ class LeakedSocketGuardTest {
             assertTrue(left.isEmpty(), "r2dbc-postgresql leaks the socket again; still there: $left")
             assertTrue(foreignSessionCanLock(team, waitMillis = 5_000), "the row lock must be released with the backend")
         } finally {
-            // A healthy connection (an assertion failed before the injection) closes and rolls back here; for a
-            // leaked one that is a no-op close, so the guard's own cleanup ends its backend. Either way no FOR UPDATE outlives the test.
+            // An assertion that failed before the injection leaves a healthy connection, which this closes with its FOR UPDATE.
             runCatching { connection.close().awaitFirstOrNull() }
-            LeakedSockets.closeIfLeaked(connection)
-            awaitNoBackend(appName, withinMillis = 10_000)
-        }
-    }
-
-    /**
-     * The backstop itself: r2dbc-postgresql 1.1.4 no longer reaches this state on its own, so the test sets it the way 1.1.3's
-     * `onError` left it (the client marked closed, its socket still open), where the driver's `close()` does nothing.
-     */
-    @Test
-    fun `the guard closes a socket the driver marked closed but left open`() = runBlocking {
-        PostgresTestSupport.ensureMigrated()
-        val appName = "adder-backstop-${UUID.randomUUID()}"
-        val team = TestTeams.seed("backstop-${UUID.randomUUID()}")
-        val connection = ConnectionFactories.get(options(appName)).create().awaitSingle()
-        try {
-            connection.beginTransaction().awaitFirstOrNull()
-            connection.createStatement("SELECT id FROM teams WHERE id = ${team.toInt()} FOR UPDATE").execute().awaitSingle()
-                .map { row, _ -> row.get(0) }.awaitSingle()
-            val client = connection.javaClass.getDeclaredField("client").apply { isAccessible = true }.get(connection)
-            val isClosed = client.javaClass.getDeclaredField("isClosed").apply { isAccessible = true }.get(client)
-            (isClosed as AtomicBoolean).set(true)
-            connection.close().awaitFirstOrNull()
-            assertFalse(foreignSessionCanLock(team, waitMillis = 500), "the driver's own close must be a no-op in this state")
-
-            LeakedSocketClosingConnection(connection).close().awaitFirstOrNull()
-
-            val left = awaitNoBackend(appName, withinMillis = 10_000)
-            assertTrue(left.isEmpty(), "the guard must end the leaked backend; still there: $left")
-            assertTrue(foreignSessionCanLock(team, waitMillis = 5_000), "the row lock must be released with the backend")
-            assertFalse(LeakedSockets.closeIfLeaked(connection), "nothing is left to close")
-        } finally {
-            LeakedSockets.closeIfLeaked(connection)
             awaitNoBackend(appName, withinMillis = 10_000)
         }
     }

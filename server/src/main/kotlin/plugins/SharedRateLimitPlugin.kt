@@ -8,6 +8,7 @@ import ch.nokillswit.infra.crypto.DeploymentKeyedDigest
 import ch.nokillswit.infra.db.R2dbcDatabaseKey
 import io.ktor.http.HttpHeaders
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationStarted
 import io.ktor.server.application.install
 import io.ktor.server.plugins.ratelimit.RateLimit
 import io.ktor.server.plugins.ratelimit.RateLimitName
@@ -69,7 +70,7 @@ internal fun Application.installRateLimits() {
         sharedIpBuckets.forEach { (name, limit) -> registerSharedIp(name, limit, sharedStore, capacityAudit, digest) }
         perUserBuckets.forEach { (name, limit) -> registerSharedUser(name, limit, sharedStore, capacityAudit, digest) }
     }
-    launchRateLimitCleanup(sharedStore)
+    launchRateLimitCleanup { sharedStore.value.pruneExpired() }
 }
 
 private fun ResponseHeaders.appendIfAbsent(name: String, value: String) {
@@ -132,16 +133,25 @@ private fun io.ktor.server.plugins.ratelimit.RateLimitConfig.registerSharedUser(
     }
 }
 
-private fun Application.launchRateLimitCleanup(store: Lazy<SharedRateLimitStore>) {
-    backgroundScope("adder-rate-limit-cleanup").launch {
-        while (true) {
-            delay(RATE_LIMIT_CLEANUP_INTERVAL_MILLIS)
-            try {
-                store.value.pruneExpired()
-            } catch (failure: CancellationException) {
-                throw failure
-            } catch (failure: Exception) {
-                rateLimitLog.warn("shared rate-limit cleanup failed ({})", failure.javaClass.simpleName)
+/**
+ * Prunes expired buckets every [intervalMillis]. The loop starts on [ApplicationStarted], like the other background loops: this plugin
+ * installs before the Database module, and a boot slower than one interval (Flyway waiting for PostgreSQL) ticked without a database.
+ */
+internal fun Application.launchRateLimitCleanup(
+    intervalMillis: Long = RATE_LIMIT_CLEANUP_INTERVAL_MILLIS,
+    prune: suspend () -> Unit,
+) {
+    monitor.subscribe(ApplicationStarted) { app ->
+        app.backgroundScope("adder-rate-limit-cleanup").launch {
+            while (true) {
+                delay(intervalMillis)
+                try {
+                    prune()
+                } catch (failure: CancellationException) {
+                    throw failure
+                } catch (failure: Exception) {
+                    rateLimitLog.warn("shared rate-limit cleanup failed ({})", failure.javaClass.simpleName)
+                }
             }
         }
     }

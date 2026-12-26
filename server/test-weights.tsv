@@ -12,6 +12,7 @@ ch.nokillswit.BlocklistOutageTest	0.1
 ch.nokillswit.BodyLimitIdSpellingTest	0.1
 ch.nokillswit.BootstrapTest	2.3
 ch.nokillswit.BoundedStringParamTest	0.0
+ch.nokillswit.BrokenConnectionTest	5.3
 ch.nokillswit.CallerPrincipalTest	0.0
 ch.nokillswit.CanonicalJsonTest	0.0
 ch.nokillswit.CatchingFailuresTest	0.0
@@ -53,7 +54,6 @@ ch.nokillswit.JsonbColumnTest	0.0
 ch.nokillswit.JvmMemoryFlagsTest	0.0
 ch.nokillswit.JvmProbeTest	0.0
 ch.nokillswit.LatencyCollectorTest	1.1
-ch.nokillswit.LeakedSocketGuardTest	5.3
 ch.nokillswit.ListFilterBoundsTest	0.1
 ch.nokillswit.LiveAdmissionTest	0.4
 ch.nokillswit.LiveAuditTest	0.0
@@ -130,6 +130,7 @@ ch.nokillswit.ProcessIdentityTest	0.0
 ch.nokillswit.ProductionHttpTest	2.8
 ch.nokillswit.QueryParamsTest	0.0
 ch.nokillswit.QuotedBodyCutTest	0.0
+ch.nokillswit.RateLimitCleanupTest	0.4
 ch.nokillswit.RateLimitResponseTest	1.5
 ch.nokillswit.RawForwardedForLinesTest	0.7
 ch.nokillswit.ReactionsTest	0.0

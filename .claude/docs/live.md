@@ -152,12 +152,11 @@ chunking; a test pins it. The Postgres facts and hazards are in `persistence.md`
 **The listener** (`infra/notify/NotifyListener.kt`) is the single documented exception to the one bounded pool: one dedicated, non-pooled R2DBC connection
 per process.
 
-- **The connection** bypasses the pool, `StatementTimeoutCachingConnectionFactory` and `DetachingConnectionFactory`; it keeps
-  `LeakedSocketClosingConnectionFactory`. It has its own `application_name` (`<applicationName>-live`), because `ConnectionPoolTest` counts the pool's name
+- **The connection** bypasses the pool, `StatementTimeoutCachingConnectionFactory` and `DetachingConnectionFactory`. It has its own `application_name` (`<applicationName>-live`), because `ConnectionPoolTest` counts the pool's name
   exactly. Pool sizing becomes `(maxSize + 1) x replicas + 1`.
 - **Start** is lazy, on the first ticket mint (`ensureStarted()` is idempotent): connect, keep `pg_backend_pid()` for tests, `LISTEN adder_live`,
   subscribe to `getNotifications()` with unbounded demand and `trySend` each payload into a `Channel<String>(1024)`. A failed send is a gap.
-- **Why unbounded demand:** in r2dbc-postgresql 1.1.3 the notifications flux is best-effort multicast, so a subscriber without demand silently loses them.
+- **Why unbounded demand:** in r2dbc-postgresql (1.1.4 included) the notifications flux is best-effort multicast, so a subscriber without demand silently loses them.
   And the listener must never stop reading: a stalled listening connection fills the cluster's notification queue and then every notifying commit fails.
 - **Health:** a `SELECT 1` heartbeat every 30 s with a 5 s timeout (a half-open TCP connection leaves the listener "up" but deaf). On a flux error or
   completion or a failed heartbeat: close, reconnect with jittered backoff (1, 2, 4 ... 30 s). After every successful LISTEN (the first included) and every gap, `onGap` makes the hub

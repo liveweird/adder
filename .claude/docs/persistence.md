@@ -119,19 +119,16 @@ go through R2DBC.
   reactor module resolves to a version other than the BOM's. Move the `reactor-bom` catalog line together with the `netty` pin.
   Covered by `ConnectionPoolTest` (bounded concurrency, a saturated pool's acquire timeout, its ~2× deadline, disposal on
   `ApplicationStopped` and on a later module's failed startup, and the config range-check cases) and `checkDependencyAlignment`'s own Reactor guard.
-- **A backend left holding its transaction.** Two defences, both on every pooled connection
-  (built in `connectPooledDatabase`, so the test pool has them too). (1) `infra/db/LeakedSocketGuard.kt`: r2dbc-postgresql up to 1.1.3
-  never closed the socket after a protocol-level connection error ("Response queue is full"). The backend then kept its transaction
-  and locks for the life of the process — `idle in transaction`, or `active` in `ClientWrite`, which no server timeout ends. A decorator
-  on the RAW factory (below the pool, beside the statement-timeout cache) disposes the netty channel after the driver's close when the
-  client is closed but the channel is open; the pool's release validation (`LOCAL`) fails such a connection at once and destroys it. It
-  reads two private driver fields by reflection; `LeakedSocketGuardTest` pins them. Since 1.1.4 (2026-12-26) the driver closes the
-  socket itself, which the test pins on an unguarded connection; the guard stays as a backstop until its `BACKLOG.md` item is decided. (2) `idle_in_transaction_session_timeout`, sent as a startup parameter
+- **A backend left holding its transaction.** (1) The driver closes the socket after a protocol-level connection error ("Response queue
+  is full"), so the backend ends and its locks go with it. r2dbc-postgresql up to 1.1.3 left that socket open for the life of the process,
+  and Adder carried a guard for it until 1.47.1. A driver older than 1.1.4 must never come back: `BrokenConnectionTest` fails on it. One theoretical gap is accepted: the driver
+  disposes the channel once its `Terminate` is sent, so a send stuck behind unflushed data (the server blocked in `ClientWrite` because nobody
+  reads) would keep the socket open. It was never seen. (2) `idle_in_transaction_session_timeout`, sent as a startup parameter
   (`postgres.pool.idleInTransactionTimeoutSeconds`, `POSTGRES_POOL_IDLE_IN_TRANSACTION_TIMEOUT_SECONDS`, default 300, 0..86400, 0 = off;
   an operator's own `options=` key in the URL wins): the server ends any pooled session idle inside a transaction for longer — the
   backstop for a client that stopped talking with a transaction open (a coroutine stuck mid-transaction). No transaction may span an
   outbound call or a mail send. It is a different setting from the statement timeout, so the "only `queryTimeout`" rule is untouched.
-  `LeakedSocketGuardTest` pins both.
+  Every pooled connection carries it (set in `connectPooledDatabase`, so the test pool has it too). `BrokenConnectionTest` pins both.
 - **A pooled connection must not pin the frame that created it.** reactor-netty keeps the subscriber
   chain of the `create()` that opened a channel on the channel (`ChannelOperations.listener`) for the channel's whole life
   (`maxIdleTimeSeconds` of idleness, never while the connection is reused). Through r2dbc-pool's allocator, the pool's borrower and
@@ -140,7 +137,7 @@ go through R2DBC.
   bridge: it subscribes to the real `create()` with a `DetachingBridge`, which forwards the one connection / error / completion to the
   pool and then DROPS the pool's subscriber. It offers the driver an EMPTY Reactor context (reactor-netty copies the subscriber context
   into the observer at connect time and keeps the copy for the channel's life). It is the OUTERMOST decorator of the raw factory in
-  `connectPooledDatabase` so that a connection it closes is the decorated one (the close reaches the socket guard). It honours demand,
+  `connectPooledDatabase` so that a connection it closes is the decorated one. It honours demand,
   delivers exactly once and CLOSES a connection nobody owns (it arrived after a cancel): never a leaked socket.
   `PooledConnectionPinTest` proves it with weak references on a fresh pool (a 16 MiB array held across the query, the function returned,
   the connection idle, `System.gc()` must clear it); its callers run on `Dispatchers.IO` (a test that runs the query directly on the
@@ -803,14 +800,14 @@ the `MultiRowInsert.kt` `exec` precedent), so it needs a current transaction, an
 listener itself is built and started by the live feature (`live.md` "The listener"), lazily, on the first ticket mint. It adds ONE backend per replica, hence the sizing formula above.
 
 - **Built differently on purpose.** Same `postgres.*` URL, user and password as the pool (`ApplicationConfig.r2dbcOptions`, extracted so the two cannot drift), but its `application_name` is
-  `<postgres.pool.applicationName>-live` (`adder-live`; `ConnectionPoolTest` counts the pool's own name exactly, and `pg_stat_activity` shows the listener apart). The factory is the raw driver factory wrapped ONLY in
-  `LeakedSocketClosingConnectionFactory`: no pool, no `StatementTimeoutCachingConnectionFactory` (the listener sets no statement timeout; a remembered one would be wrong for a session that outlives every request) and no
+  `<postgres.pool.applicationName>-live` (`adder-live`; `ConnectionPoolTest` counts the pool's own name exactly, and `pg_stat_activity` shows the listener apart). The factory is the raw driver factory
+  with no decorator: no pool, no `StatementTimeoutCachingConnectionFactory` (the listener sets no statement timeout; a remembered one would be wrong for a session that outlives every request) and no
   `DetachingConnectionFactory` (nothing borrows it, so no frame to detach from). The session is never in a transaction, so `idle_in_transaction_session_timeout` has nothing to end.
-- **It never stops reading.** r2dbc-postgresql 1.1.3 publishes notifications through a best-effort multicast sink: a subscriber without demand silently LOSES them. The listener subscribes to `getNotifications()` with
+- **It never stops reading.** r2dbc-postgresql (1.1.4 included) publishes notifications through a best-effort multicast sink: a subscriber without demand silently LOSES them. The listener subscribes to `getNotifications()` with
   unbounded demand (before `LISTEN`, so none falls between) and copies each payload into a `Channel<String>(1024)` with `trySend`; a payload that finds it full is dropped and reported as a gap. A listening connection that
   stopped reading would fill the cluster's notification queue and make EVERY notifying commit fail ("NOTIFY" above), which is why a slow consumer must cost `resync`s, never backpressure on the socket.
 - **It heals itself.** A `SELECT 1` heartbeat every 30 s (5 s timeout; a half-open TCP connection leaves the session "up" but deaf, and only a statement notices), a flux error or completion, or a failed step closes the
-  session (the close is bounded and reaches the leaked-socket guard) and reconnects with jittered backoff (1, 2, 4 ... 30 s, each wait 50 to 100 %). After EVERY successful LISTEN (the first included, and BEFORE
+  session (the close is bounded; the driver disposes the channel when the bound cancels it) and reconnects with jittered backoff (1, 2, 4 ... 30 s, each wait 50 to 100 %). After EVERY successful LISTEN (the first included, and BEFORE
   the listener reports itself up) and for every dropped payload, `onGap` fires: hints committed while no session was listening (the first connect's own window, an outage) are gone (at-most-once, `live.md`), and the hub
   answers a gap with `resync`. `onGap` can be called from the driver's event loop and from the listener's coroutine, possibly at once, so the consumer's callback must be thread-safe, cheap, non-blocking and
   non-throwing (S4: an atomic flag or a conflated channel `trySend`).

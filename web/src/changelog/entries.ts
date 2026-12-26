@@ -17,6 +17,20 @@ interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: "1.47.1",
+    date: "2026-12-26",
+    en: `**Adder 1.47.1 — security and maintenance**
+
+- The server image includes the fix for a security vulnerability in its base system (CVE-2026-150246).
+- Updated server and web libraries bring the latest upstream fixes, including more reliable handling of broken database connections.
+- A slow server start no longer logs a misleading warning about rate limits.`,
+    pl: `**Adder 1.47.1 — bezpieczeństwo i utrzymanie**
+
+- Obraz serwera zawiera poprawkę luki bezpieczeństwa w systemie bazowym (CVE-2026-150246).
+- Zaktualizowane biblioteki serwera i interfejsu zawierają najnowsze poprawki, w tym pewniejszą obsługę zerwanych połączeń z bazą danych.
+- Wolny start serwera nie zapisuje już w logach mylącego ostrzeżenia o limitach żądań.`,
+  },
+  {
     version: "1.47.0",
     date: "2026-12-16",
     en: `**Adder 1.47.0 — guided tutorials**
