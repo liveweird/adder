@@ -16,11 +16,12 @@ detekt = "1.23.8"
 # JSON functions are now bound parameters); Adder uses none of them, the full suite passed on it.
 # 1.6.0 (2026-10-24): R2DBC DAO + bug fixes, no breaking changes listed, no transitive moves; full suite passed twice.
 # 1.6.1 (2026-11): patch round (deps-2026-11), no API change used here; full suite passed.
-exposed = "1.6.1"
-flyway = "13.14.0"
+# 1.6.2 (2026-12-26): patch round, no API change used here.
+exposed = "1.6.2"
+flyway = "13.15.0"
 kotlin = "2.5.0"
 kover = "0.9.11"
-logback = "1.6.8"
+logback = "1.6.10"
 opentelemetry = "1.68.0"
 # Netty alignment (2026-09-04, Lettuce): Ktor's engine ships Netty 4.2 while r2dbc-postgresql 1.1.2
 # asks for reactor-netty 1.1.22 (built on 4.1.112) — Gradle lifted the shared modules to 4.2 and left
@@ -28,9 +29,8 @@ opentelemetry = "1.68.0"
 # hostname resolution. reactor-netty 1.4.x is built on Netty 4.2 (1.4.0 -> 4.2.20), and the BOM pins
 # EVERY io.netty module to one version, Ktor's included. Keep the two in step (reactor-netty is
 # versioned by the `reactor-bom` line below; read its Netty version off reactor-netty's published
-# pom); `:server:checkDependencyAlignment` fails on drift. reactor-netty 1.4.0 (reactor-bom 2026.0.0,
-# read off its published pom 2026-12-11) is built on 4.2.20, so the 4.2.22 BOM keeps every module
-# on the same 4.2 line.
+# pom); `:server:checkDependencyAlignment` fails on drift. reactor-netty 1.4.1 (reactor-bom 2026.0.1)
+# and Ktor 3.6.3 are both built on 4.2.22 (read off their published poms 2026-12-26), the version pinned here.
 netty = "4.2.22.Final"
 # The SDK line and the instrumentation line MUST pair (instrumentation BOM 2.34.x -> SDK 1.68.0 —
 # read the SDK version off the instrumentation BOM's pom before bumping either). The alpha BOM
@@ -38,11 +38,11 @@ netty = "4.2.22.Final"
 # pair; `:server:checkDependencyAlignment` fails on drift.
 opentelemetry-ktor = "2.34.0-alpha"
 opentelemetry-semconv = "1.45.0"
-r2dbc-postgresql = "1.1.3.RELEASE"
+r2dbc-postgresql = "1.1.4.RELEASE"
 # Bounded pooling over the plain R2DBC factory (`infra/db/Database.kt`, `.claude/docs/persistence.md`
 # "Connection pool"), ported from Lettuce; r2dbc-spi 1.0.0.RELEASE is already transitive via
 # r2dbc-postgresql.
-r2dbc-pool = "1.0.2.RELEASE"
+r2dbc-pool = "1.0.3.RELEASE"
 # Reactor alignment (ported from Lettuce): reactor-core, reactor-pool and reactor-netty legitimately
 # carry DIFFERENT version numbers, so no one-version-per-family rule fits them. The Reactor BOM IS
 # upstream's pairing table: the platform pins every io.projectreactor* module to its release train,
@@ -51,7 +51,7 @@ r2dbc-pool = "1.0.2.RELEASE"
 # reactor-pool 1.0.8 (a reactor-core 3.5-era pairing, NOT the release train reactor-core actually
 # resolves to). Moving this line moves reactor-netty, so keep it in step with the `netty` pin above
 # (read reactor-netty's Netty version off its published pom).
-reactor-bom = "2026.0.0"
+reactor-bom = "2026.0.1"
 swagger-request-validator = "3.0.0"
 testcontainers = "2.0.5"
 # Runtime security floor (Trivy scan, 2026-09-24): scram-client is a transitive implementation
@@ -64,10 +64,10 @@ scram = "3.4"
 # lifts every flavour to the -jre fix; server/build.gradle.kts carries the matching buildscript constraint.
 guava = "33.8.0-jre"
 
-# Jackson 2.23.0; the jackson-bom platform pins the whole com.fasterxml.jackson family to it and
+# Jackson 2.23.1; the jackson-bom platform pins the whole com.fasterxml.jackson family to it and
 # checkDependencyAlignment guards the family. (Flyway 13 itself rides Jackson 3 — a separate
 # package, coexisting; checkDependencyAlignment logs it.)
-jackson = "2.23.0"
+jackson = "2.23.1"
 # swagger-parser-v3 only (OpenAPI 3.x): the `swagger-parser` aggregator drags in the Swagger 2.0
 # converter that this test-only OpenAPI-conformance/spec-validation harness never needs.
 swagger-parser = "2.1.49"

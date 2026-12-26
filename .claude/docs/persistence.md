@@ -120,13 +120,13 @@ go through R2DBC.
   Covered by `ConnectionPoolTest` (bounded concurrency, a saturated pool's acquire timeout, its ~2× deadline, disposal on
   `ApplicationStopped` and on a later module's failed startup, and the config range-check cases) and `checkDependencyAlignment`'s own Reactor guard.
 - **A backend left holding its transaction.** Two defences, both on every pooled connection
-  (built in `connectPooledDatabase`, so the test pool has them too). (1) `infra/db/LeakedSocketGuard.kt`: r2dbc-postgresql 1.1.3
-  never closes the socket after a protocol-level connection error ("Response queue is full"). The backend then keeps its transaction
+  (built in `connectPooledDatabase`, so the test pool has them too). (1) `infra/db/LeakedSocketGuard.kt`: r2dbc-postgresql up to 1.1.3
+  never closed the socket after a protocol-level connection error ("Response queue is full"). The backend then kept its transaction
   and locks for the life of the process — `idle in transaction`, or `active` in `ClientWrite`, which no server timeout ends. A decorator
   on the RAW factory (below the pool, beside the statement-timeout cache) disposes the netty channel after the driver's close when the
   client is closed but the channel is open; the pool's release validation (`LOCAL`) fails such a connection at once and destroys it. It
-  reads two private driver fields by reflection; `LeakedSocketGuardTest` pins them AND the driver bug on an unguarded connection (red
-  after an upgrade = the upstream fix landed, delete the guard). (2) `idle_in_transaction_session_timeout`, sent as a startup parameter
+  reads two private driver fields by reflection; `LeakedSocketGuardTest` pins them. Since 1.1.4 (2026-12-26) the driver closes the
+  socket itself, which the test pins on an unguarded connection; the guard stays as a backstop until its `BACKLOG.md` item is decided. (2) `idle_in_transaction_session_timeout`, sent as a startup parameter
   (`postgres.pool.idleInTransactionTimeoutSeconds`, `POSTGRES_POOL_IDLE_IN_TRANSACTION_TIMEOUT_SECONDS`, default 300, 0..86400, 0 = off;
   an operator's own `options=` key in the URL wins): the server ends any pooled session idle inside a transaction for longer — the
   backstop for a client that stopped talking with a transaction open (a coroutine stuck mid-transaction). No transaction may span an
