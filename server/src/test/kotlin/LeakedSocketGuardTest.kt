@@ -1,5 +1,6 @@
 package ch.nokillswit
 
+import ch.nokillswit.infra.db.LeakedSocketClosingConnection
 import ch.nokillswit.infra.db.LeakedSockets
 import ch.nokillswit.infra.db.connectPooledDatabase
 import ch.nokillswit.infra.db.withIdleInTransactionTimeout
@@ -17,6 +18,7 @@ import org.jetbrains.exposed.v1.r2dbc.R2dbcTransaction
 import org.jetbrains.exposed.v1.r2dbc.transactions.suspendTransaction
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -168,6 +170,38 @@ class LeakedSocketGuardTest {
             // A healthy connection (an assertion failed before the injection) closes and rolls back here; for a
             // leaked one that is a no-op close, so the guard's own cleanup ends its backend. Either way no FOR UPDATE outlives the test.
             runCatching { connection.close().awaitFirstOrNull() }
+            LeakedSockets.closeIfLeaked(connection)
+            awaitNoBackend(appName, withinMillis = 10_000)
+        }
+    }
+
+    /**
+     * The backstop itself: r2dbc-postgresql 1.1.4 no longer reaches this state on its own, so the test sets it the way 1.1.3's
+     * `onError` left it (the client marked closed, its socket still open), where the driver's `close()` does nothing.
+     */
+    @Test
+    fun `the guard closes a socket the driver marked closed but left open`() = runBlocking {
+        PostgresTestSupport.ensureMigrated()
+        val appName = "adder-backstop-${UUID.randomUUID()}"
+        val team = TestTeams.seed("backstop-${UUID.randomUUID()}")
+        val connection = ConnectionFactories.get(options(appName)).create().awaitSingle()
+        try {
+            connection.beginTransaction().awaitFirstOrNull()
+            connection.createStatement("SELECT id FROM teams WHERE id = ${team.toInt()} FOR UPDATE").execute().awaitSingle()
+                .map { row, _ -> row.get(0) }.awaitSingle()
+            val client = connection.javaClass.getDeclaredField("client").apply { isAccessible = true }.get(connection)
+            val isClosed = client.javaClass.getDeclaredField("isClosed").apply { isAccessible = true }.get(client)
+            (isClosed as AtomicBoolean).set(true)
+            connection.close().awaitFirstOrNull()
+            assertFalse(foreignSessionCanLock(team, waitMillis = 500), "the driver's own close must be a no-op in this state")
+
+            LeakedSocketClosingConnection(connection).close().awaitFirstOrNull()
+
+            val left = awaitNoBackend(appName, withinMillis = 10_000)
+            assertTrue(left.isEmpty(), "the guard must end the leaked backend; still there: $left")
+            assertTrue(foreignSessionCanLock(team, waitMillis = 5_000), "the row lock must be released with the backend")
+            assertFalse(LeakedSockets.closeIfLeaked(connection), "nothing is left to close")
+        } finally {
             LeakedSockets.closeIfLeaked(connection)
             awaitNoBackend(appName, withinMillis = 10_000)
         }
