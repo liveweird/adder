@@ -203,6 +203,18 @@ Flow's batch-by-batch bump log (2026-09 .. 2026-11) is not carried over: Adder s
 integration-only clients, `infra/outbound`'s guarded HTTP client with them), and its own rounds are recorded below, newest first, as they happen. The v0.1.0 lockfiles and
 `gradle/verification-metadata.xml` were regenerated from an empty `GRADLE_USER_HOME` per `dependency-reproducibility.md`.
 
+**2026-12-26 Gradle round** (replaces #103 and #105).
+
+- **Versions.** Ktor 3.6.3, Flyway 13.15.0, Logback 1.6.10, Jackson 2.23.1 (catalog and buildscript constraints), Exposed 1.6.2,
+  r2dbc-postgresql 1.1.4, r2dbc-pool 1.0.3 and Reactor BOM 2026.0.1 (Core 3.9.1, Netty 1.4.1, Pool 1.3.1). HttpClient 5.6.6 follows
+  transitively. Reactor Netty 1.4.1 and Ktor 3.6.3 are both built on Netty 4.2.22, the version already pinned.
+- **Driver leak fixed upstream.** r2dbc-postgresql 1.1.4 closes the socket after an inbound error
+  ([#759](https://github.com/pgjdbc/r2dbc-postgresql/issues/759)). `LeakedSocketGuardTest` now pins the fix, and the guard's removal is in
+  [BACKLOG.md](../../BACKLOG.md).
+- **Checksums.** Superseded entries are removed. The Jackson 2.23.0 BOM POM stays because test compilation still consults it.
+- **OpenTelemetry.** SDK 1.69.1 (#104) stays deferred: the newest instrumentation, 2.34.0-alpha, uses SDK 1.68.0.
+- **Images.** `e2e/compose.sso.yaml` takes the Node digest that #100 gave the Dockerfile.
+
 **2026-12-26: shadow-utils in the runtime image.** `login` and `passwd` join the Noble packages the runtime stage upgrades, with
 `1:4.13+dfsg1-4ubuntu3.4` as the enforced floor, which fixes [CVE-2026-150246](https://avd.aquasec.com/nvd/cve-2026-150246). The
 pinned Temurin index still ships `4ubuntu3.2`, so the image scan was red on master's nightly run and on the open Dependabot PRs.

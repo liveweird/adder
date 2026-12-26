@@ -1,6 +1,6 @@
 # Product backlog
 
-Updated 2026-12-15. This file tracks **outstanding work only**. Implemented behaviour and release history belong elsewhere:
+Updated 2026-12-26. This file tracks **outstanding work only**. Implemented behaviour and release history belong elsewhere:
 - [README.md](README.md);
 - the [application changelog](web/src/changelog/entries.ts);
 - the topic guides under `.claude/docs/` (the roadmap: `.claude/docs/product.md`).
@@ -40,6 +40,7 @@ The `backlog` mod (`liveweird/claude-mods`) summarises the tags on the status li
 
 - [parked] **PostgreSQL 19 migration.** Plan and rehearse the 18→19 upgrade and rollback for Compose and Kubernetes with a verified backup. Keep data available across the major-specific volume paths, recompute the stored search vectors, verify the expression index, and run the complete server and browser suites before changing all three image pins. See [Dependabot #75](https://github.com/liveweird/adder/pull/75), [Dependabot #90](https://github.com/liveweird/adder/pull/90), and [persistence.md](.claude/docs/persistence.md).
 - [parked] **A test flake: `IllegalAccessError` at `LiveSweep.kt:71`.** Seen once during a 0.6.0 `koverXmlReport` run (`UserRoutesTest` "admin creates a user who can log in with the supplied password"), green on rerun: likely the live sweep's coroutine outliving `testApplication`'s class loader. The likely cause is fixed (the live scope is now joined on `ApplicationStopping`, before the pool is disposed; `infra/BackgroundScope.kt`); remove this item after a week of green server coverage runs without it.
+- [new] **Remove the leaked-socket guard.** r2dbc-postgresql 1.1.4 closes the socket after an inbound error itself ([#759](https://github.com/pgjdbc/r2dbc-postgresql/issues/759)), so `infra/db/LeakedSocketGuard.kt` and its reflection over private driver fields are redundant. Remove it once 1.1.4 has run for a while without its WARN; keep the driver regression test and the idle-in-transaction timeout.
 - [new] **Room restore.** Soft delete (ADMIN `DELETE /rooms/{id}`) has no restore API; an ADMIN cannot bring a deleted room back except through the database. Decide the shape (a restore route, or a trash list) and the name-reuse rule.
 - [new] **Relax the same-category replacement rule.** Retiring a status in use requires a replacement in the SAME category (so a thread never silently opens or closes). Consider allowing a cross-category move with an explicit confirmation now that threads exist.
 

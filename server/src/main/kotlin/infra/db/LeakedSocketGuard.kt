@@ -12,7 +12,7 @@ import java.lang.reflect.Field
 private val log = LoggerFactory.getLogger("ch.nokillswit.infra.db.LeakedSocketGuard")
 
 /**
- * Closes the socket r2dbc-postgresql leaves OPEN after a protocol-level connection error (`.claude/docs/persistence.md`
+ * Closes the socket r2dbc-postgresql up to 1.1.3 left OPEN after a protocol-level connection error (`.claude/docs/persistence.md`
  * "Connection pool", `build-times.md` WHY 24). In r2dbc-postgresql 1.1.3, `ReactorNettyClient.BackendMessageSubscriber.onError`
  * (reached by "Response queue is full", ReactorNettyClient.java:884) completes the request sink, whose `doAfterTerminate`
  * runs `handleClose()` synchronously and sets `isClosed`; the `close()` it calls next then sees `isClosed` already set and
@@ -28,8 +28,10 @@ private val log = LoggerFactory.getLogger("ch.nokillswit.infra.db.LeakedSocketGu
  *
  * Reflection, because the driver keeps both handles private (`PostgresqlConnection.client`, `ReactorNettyClient.connection`).
  * If a driver upgrade renames them the guard switches itself off with one WARN at first use; `LeakedSocketGuardTest` pins
- * both the handles and the driver bug itself (when the bug test fails after an upgrade, the upstream fix landed and this
- * file can go).
+ * both the handles and the upstream fix.
+ *
+ * r2dbc-postgresql 1.1.4 closes the socket itself (pgjdbc/r2dbc-postgresql#759), so the guard is a backstop that should find
+ * nothing to do; its removal is a `BACKLOG.md` item.
  */
 internal class LeakedSocketClosingConnectionFactory(
     private val delegate: ConnectionFactory,
